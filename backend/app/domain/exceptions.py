@@ -9,6 +9,10 @@ class DomainError(Exception):
         super().__init__(message)
 
 
+class NotFoundError(DomainError):
+    """Domain error for a 404 HTTP status code."""
+
+
 class ConflictError(DomainError):
     """Domain error for a 409 HTTP status code."""
 

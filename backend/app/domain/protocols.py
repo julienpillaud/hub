@@ -1,6 +1,6 @@
 from typing import BinaryIO, Protocol
 
-from app.domain.deliveries.entities import DeliveryInput
+from app.domain.deliveries.entities import Invoice
 from app.domain.products.entities import StockEntry
 
 
@@ -17,4 +17,4 @@ class InvoiceReaderError(Exception):
 
 
 class InvoiceReaderProtocol(Protocol):
-    async def read(self, document: BinaryIO) -> DeliveryInput: ...
+    async def read(self, document: BinaryIO) -> Invoice: ...

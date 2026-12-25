@@ -23,10 +23,5 @@ class ProductRepository(ProductRepositoryProtocol):
             session=session,
         )
 
-    async def get_by_ids(self, entity_ids: list[EntityId], /) -> list[Product]:
-        cursor = self.repository.collection.find(
-            filter={"_id": {"$in": entity_ids}},
-            session=self.repository.session,
-        )
-        items = await cursor.to_list()
-        return [self.repository.to_domain_entity(item) for item in items]
+    async def get_by_id(self, entity_id: EntityId, /) -> Product | None:
+        return await self.repository.get_by_id(entity_id)

@@ -7,7 +7,7 @@ from cleanstack.mongo import MongoDocument, SyncMongoRepository
 from pymongo.synchronous.client_session import ClientSession
 from pymongo.synchronous.database import Database
 
-from app.domain.deliveries.entities import DeliveryInput, SupplierReference
+from app.domain.deliveries.entities import Invoice, SupplierReference
 from tests.factories.fake import faker
 from tests.mocks.reader import FakeInvoiceReader
 
@@ -61,6 +61,6 @@ class InvoiceFactory:
         path = INVOICES_PATH / name
         document = path.read_bytes()
         expected = path.with_suffix(".json").read_text()
-        invoice = DeliveryInput.model_validate_json(expected)
+        invoice = Invoice.model_validate_json(expected)
         self.invoice_reader.add_invoice(document=document, invoice=invoice)
         return document

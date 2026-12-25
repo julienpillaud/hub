@@ -1,23 +1,22 @@
 from typing import BinaryIO
 
-from app.domain.deliveries.entities import DeliveryInput
+from app.domain.deliveries.entities import Invoice
 from app.domain.protocols import InvoiceReaderError, InvoiceReaderProtocol
 
 
 class FakeInvoiceReader(InvoiceReaderProtocol):
     def __init__(self) -> None:
         # The invoices it can read, any other one is unreadable
-        self.invoices: dict[bytes, DeliveryInput] = {}
+        self.invoices: dict[bytes, Invoice] = {}
 
     def reset(self) -> None:
         self.invoices.clear()
 
-    async def read(self, document: BinaryIO) -> DeliveryInput:
+    async def read(self, document: BinaryIO) -> Invoice:
         invoice = self.invoices.get(document.read())
         if invoice is None:
             raise InvoiceReaderError("Unreadable invoice")
-        # A copy: the use case changes the lines
-        return invoice.model_copy(deep=True)
+        return invoice
 
-    def add_invoice(self, document: bytes, invoice: DeliveryInput) -> None:
+    def add_invoice(self, document: bytes, invoice: Invoice) -> None:
         self.invoices[document] = invoice

@@ -9,7 +9,7 @@ from tests.mocks.pos_manager import FakePOSManager
 STOCK = 10
 
 
-def test_receive_delivery(factory: Factory, client: TestClient) -> None:
+def test_create_delivery(factory: Factory, client: TestClient) -> None:
     lines_count = 3
     pos_product = factory.pos_products.create_one(stock_quantity=STOCK)
     product = factory.products.create_one(pos_id=pos_product.id)
@@ -35,7 +35,7 @@ def test_receive_delivery(factory: Factory, client: TestClient) -> None:
     assert pos_product.stock_quantity == STOCK + 24
 
 
-def test_receive_delivery_crates(factory: Factory, client: TestClient) -> None:
+def test_create_delivery_crates(factory: Factory, client: TestClient) -> None:
     pos_product = factory.pos_products.create_one(stock_quantity=STOCK)
     product = factory.products.create_one(pos_id=pos_product.id)
     factory.supplier_references.create_one(
@@ -52,7 +52,7 @@ def test_receive_delivery_crates(factory: Factory, client: TestClient) -> None:
     assert pos_product.stock_quantity == STOCK + 72
 
 
-def test_receive_delivery_discounts(factory: Factory, client: TestClient) -> None:
+def test_create_delivery_discounts(factory: Factory, client: TestClient) -> None:
     lines_count = 3
     pos_product = factory.pos_products.create_one(stock_quantity=STOCK)
     product = factory.products.create_one(pos_id=pos_product.id)
@@ -72,7 +72,7 @@ def test_receive_delivery_discounts(factory: Factory, client: TestClient) -> Non
     assert pos_product.stock_quantity == STOCK + 6
 
 
-def test_receive_delivery_twice(factory: Factory, client: TestClient) -> None:
+def test_create_delivery_twice(factory: Factory, client: TestClient) -> None:
     pos_product = factory.pos_products.create_one(stock_quantity=STOCK)
     product = factory.products.create_one(pos_id=pos_product.id)
     factory.supplier_references.create_one(
@@ -90,7 +90,7 @@ def test_receive_delivery_twice(factory: Factory, client: TestClient) -> None:
     assert pos_product.stock_quantity == STOCK + 24
 
 
-def test_receive_delivery_pos_failure(
+def test_create_delivery_pos_failure(
     factory: Factory,
     client: TestClient,
     fake_pos_manager: FakePOSManager,
@@ -113,7 +113,7 @@ def test_receive_delivery_pos_failure(
     assert database["deliveries"].count_documents({}) == 0
 
 
-def test_receive_delivery_unreadable_invoice(client: TestClient) -> None:
+def test_create_delivery_unreadable_invoice(client: TestClient) -> None:
     response = client.post("/api/deliveries", files={"file": b"unreadable"})
 
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT

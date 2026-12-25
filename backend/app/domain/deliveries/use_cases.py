@@ -1,10 +1,10 @@
-import uuid
 from typing import BinaryIO
 
 from app.domain.context import ContextProtocol
-from app.domain.deliveries.entities import Delivery
+from app.domain.deliveries.entities import Delivery, SupplierCatalog
 from app.domain.exceptions import (
     ConflictError,
+    NotFoundError,
     ServiceUnavailableError,
     UnprocessableContentError,
 )
@@ -12,14 +12,10 @@ from app.domain.products.entities import StockEntry
 from app.domain.protocols import InvoiceReaderError, POSError
 
 
-async def receive_delivery(
-    context: ContextProtocol,
-    /,
-    document: BinaryIO,
-) -> Delivery:
+async def create_delivery(context: ContextProtocol, /, document: BinaryIO) -> Delivery:
     # Read the supplier, the number and the lines of the invoice
     try:
-        data = await context.invoice_reader.read(document)
+        invoice = await context.invoice_reader.read(document)
     except InvoiceReaderError as error:
         raise UnprocessableContentError(
             f"Failed to read the invoice: {error}"
@@ -27,42 +23,34 @@ async def receive_delivery(
 
     # Refuse a delivery already received: its stock would be added twice
     existing = await context.delivery_repository.get_by_number(
-        supplier=data.supplier,
-        number=data.number,
+        supplier=invoice.supplier,
+        number=invoice.number,
     )
     if existing:
-        raise ConflictError(f"Delivery {data.number} already received")
+        raise ConflictError(f"Delivery {invoice.number} already received")
 
-    delivery = Delivery(
-        id=uuid.uuid7(),
-        supplier=data.supplier,
-        number=data.number,
-        lines=data.lines,
-    )
-
-    # Assign its product to each line, from the references of this supplier
+    # Create the delivery, with the product of each known reference
     supplier_references = await context.supplier_reference_repository.get_by_supplier(
-        delivery.supplier
+        invoice.supplier
     )
-    delivery.assign_products(supplier_references)
+    catalog = SupplierCatalog(references=supplier_references)
+    delivery = Delivery.from_invoice(invoice=invoice, catalog=catalog)
 
-    # Save before calling the POS: if the POS fails, the transaction is
-    # rolled back and the delivery can be sent again
+    # Save first: a save can be rolled back, stock added in the POS cannot
     await context.delivery_repository.save(delivery)
-
-    # The POS knows the products by their pos_id
-    product_ids = [line.product_id for line in delivery.lines if line.product_id]
-    products = await context.product_repository.get_by_ids(product_ids)
-    pos_ids = {product.id: product.pos_id for product in products}
 
     # Prepare the stock to add, only for the lines with a product
     entries = []
     for line in delivery.lines:
-        # Product not found yet: the line waits in the saved delivery
+        # Unknown reference: the line waits in the saved delivery
         if line.product_id is None:
             continue
 
-        entry = StockEntry(pos_id=pos_ids[line.product_id], quantity=line.quantity)
+        product = await context.product_repository.get_by_id(line.product_id)
+        if not product:
+            raise NotFoundError(f"Product '{line.product_id}' not found")
+
+        entry = StockEntry(pos_id=product.pos_id, quantity=line.quantity)
         entries.append(entry)
 
     # No line with a product: nothing to send to the POS

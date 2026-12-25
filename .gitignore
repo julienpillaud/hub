@@ -1,0 +1,10 @@
+.idea/
+.env
+.DS_Store
+
+# Backend
+backend/.venv/
+backend/**/__pycache__/
+backend/**/*.py[oc]
+backend/.pytest_cache/
+backend/.ruff_cache/

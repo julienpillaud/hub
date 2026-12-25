@@ -1,0 +1,24 @@
+{
+  "supplier": "Boissons Fictives Distribution",
+  "number": "88013457",
+  "lines": [
+    {
+      "reference": "10452",
+      "name": "KWAK 8.4° VP 33CL",
+      "quantity": 72,
+      "unit_price": 1.65
+    },
+    {
+      "reference": "10877",
+      "name": "TRIPLE KARMELIET 33CL",
+      "quantity": 48,
+      "unit_price": 1.9
+    },
+    {
+      "reference": "20931",
+      "name": "CIDRE BRUT 75CL",
+      "quantity": 24,
+      "unit_price": 3.3
+    }
+  ]
+}

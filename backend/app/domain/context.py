@@ -1,0 +1,24 @@
+from typing import Protocol
+
+from app.domain.deliveries.repository import (
+    DeliveryRepositoryProtocol,
+    SupplierReferenceRepositoryProtocol,
+)
+from app.domain.products.repository import ProductRepositoryProtocol
+from app.domain.protocols import InvoiceReaderProtocol, POSManagerProtocol
+
+
+class ContextProtocol(Protocol):
+    @property
+    def product_repository(self) -> ProductRepositoryProtocol: ...
+
+    @property
+    def delivery_repository(self) -> DeliveryRepositoryProtocol: ...
+
+    @property
+    def supplier_reference_repository(self) -> SupplierReferenceRepositoryProtocol: ...
+
+    @property
+    def invoice_reader(self) -> InvoiceReaderProtocol: ...
+
+    async def get_pos_manager(self) -> POSManagerProtocol: ...

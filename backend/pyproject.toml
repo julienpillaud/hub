@@ -1,0 +1,60 @@
+[project]
+name = "hub"
+version = "0.0.0"
+requires-python = ">=3.14"
+dependencies = [
+    "cleanstack[mongo]",
+    "fastapi[standard]==0.165.1",
+    "pydantic-settings==2.16.4",
+    "pymongo==4.20.2",
+]
+
+[dependency-groups]
+dev = [
+    "faker==40.69.0",
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+    "ty==1.2.0",
+]
+
+[tool.uv.sources]
+cleanstack = { git = "https://github.com/julienpillaud/cleanstack.git", tag = "0.31.1" }
+
+[tool.fastapi]
+entrypoint = "app.core.app:app"
+
+[tool.ruff]
+output-format = "concise"
+
+[tool.ruff.lint]
+select = [
+    "E", "W", # pycodestyle
+    "F", # Pyflakes
+    "UP", # pyupgrade
+    "B", # flake8-bugbear
+    "SIM", # flake8-simplify
+    "I", # isort
+    "PL", # Pylint
+    "RUF",
+    "ANN", # flake8-annotations
+    "PYI",
+]
+ignore = [
+    "PLR0913", # too-many-arguments
+    "PLR0917", # Too many positional arguments (7 > 5)
+]
+
+[tool.ty.terminal]
+output-format = "concise"
+
+[tool.ty.rules]
+dynamic-function-decorator-return = "error"
+missing-type-argument = "error"
+possibly-unresolved-reference = "warn"
+unsound-return = "error"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+log_cli = true
+log_cli_level = "info"
+log_cli_format = "%(asctime)s [%(levelname)8s] %(name)30s - %(message)s"

@@ -1,0 +1,24 @@
+{
+  "supplier": "Cave Fictive des Chênes",
+  "number": "FC/26/1207",
+  "lines": [
+    {
+      "reference": "WH-ISL-10",
+      "name": "Whisky Islay 10 ans 70 cL",
+      "quantity": 6,
+      "unit_price": 30.6
+    },
+    {
+      "reference": "RH-VX-07",
+      "name": "Rhum vieux 7 ans 70 cL",
+      "quantity": 6,
+      "unit_price": 27.075
+    },
+    {
+      "reference": "GIN-BX",
+      "name": "Gin artisanal 50 cL",
+      "quantity": 3,
+      "unit_price": 26.0
+    }
+  ]
+}

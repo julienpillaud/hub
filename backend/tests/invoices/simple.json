@@ -1,0 +1,24 @@
+{
+  "supplier": "Brasserie Fictive du Moulin",
+  "number": "F-2026-0142",
+  "lines": [
+    {
+      "reference": "KW33",
+      "name": "Kwak 33 cL",
+      "quantity": 24,
+      "unit_price": 1.6
+    },
+    {
+      "reference": "CH33",
+      "name": "Chouffe blonde 33 cL",
+      "quantity": 48,
+      "unit_price": 1.75
+    },
+    {
+      "reference": "TK33",
+      "name": "Triple Karmeliet 33 cL",
+      "quantity": 24,
+      "unit_price": 1.9
+    }
+  ]
+}

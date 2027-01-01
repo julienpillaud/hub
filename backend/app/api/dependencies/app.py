@@ -50,6 +50,7 @@ class DomainProvider:
             yield domain
 
 
+QueryDomain = Annotated[Domain, Depends(DomainProvider(), scope="function")]
 CommandDomain = Annotated[
     Domain,
     Depends(DomainProvider(transactional=True), scope="function"),

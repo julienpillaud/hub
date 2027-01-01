@@ -1,4 +1,5 @@
 from cleanstack.mongo import AsyncMongoRepository, MongoDocument
+from pymongo import ASCENDING
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.database import AsyncDatabase
 
@@ -24,6 +25,21 @@ class DeliveryRepository(DeliveryRepositoryProtocol):
             database=database,
             session=session,
         )
+
+    async def get_all(self, waiting: bool) -> list[Delivery]:
+        query = {}
+        if waiting:
+            # At least one line without product
+            query = {"lines": {"$elemMatch": {"product_id": None}}}
+
+        # Oldest delivery first
+        cursor = self.repository.collection.find(
+            filter=query,
+            sort=[("_id", ASCENDING)],
+            session=self.repository.session,
+        )
+        items = await cursor.to_list()
+        return [self.repository.to_domain_entity(item) for item in items]
 
     async def get_by_number(self, supplier: str, number: str) -> Delivery | None:
         result = await self.repository.collection.find_one(

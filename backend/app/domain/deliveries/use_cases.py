@@ -12,6 +12,10 @@ from app.domain.products.entities import StockEntry
 from app.domain.protocols import InvoiceReaderError, POSError
 
 
+async def get_deliveries(context: ContextProtocol, /, waiting: bool) -> list[Delivery]:
+    return await context.delivery_repository.get_all(waiting=waiting)
+
+
 async def create_delivery(context: ContextProtocol, /, document: BinaryIO) -> Delivery:
     # Read the supplier, the number and the lines of the invoice
     try:

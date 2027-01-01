@@ -6,7 +6,7 @@ from app.domain.entities import DecimalType
 class SaleLine(BaseModel):
     pos_id: str
     quantity: PositiveInt
-    unit_price: DecimalType
+    price: DecimalType
 
 
 class Sale(BaseModel):

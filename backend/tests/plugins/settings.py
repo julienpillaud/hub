@@ -1,6 +1,6 @@
 import pytest
 
-from app.core.settings import AppEnvironment, Settings
+from app.core.settings import AppEnvironment, PosMode, Settings
 
 
 class SettingsOverride:
@@ -20,4 +20,5 @@ def settings() -> Settings:
         mongo_host="localhost",
         mongo_database="hub_test",
         mongo_local=True,
+        pos_mode=PosMode.FAKE,
     )

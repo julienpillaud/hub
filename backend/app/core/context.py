@@ -1,6 +1,7 @@
 from functools import cached_property
 
 from app.core.protocols import UnitOfWorkProtocol
+from app.core.settings import PosMode, Settings
 from app.domain.context import ContextProtocol
 from app.domain.deliveries.repository import (
     DeliveryRepositoryProtocol,
@@ -8,6 +9,8 @@ from app.domain.deliveries.repository import (
 )
 from app.domain.products.repository import ProductRepositoryProtocol
 from app.domain.protocols import InvoiceReaderProtocol, POSManagerProtocol
+from app.infrastructure.fake_pos.manager import FakePOSManager
+from app.infrastructure.fake_reader.reader import FakeInvoiceReader
 from app.infrastructure.mongo.repositories.deliveries import (
     DeliveryRepository,
     SupplierReferenceRepository,
@@ -17,7 +20,8 @@ from app.infrastructure.mongo.uow import MongoUnitOfWork
 
 
 class Context(ContextProtocol):
-    def __init__(self, uow: MongoUnitOfWork) -> None:
+    def __init__(self, uow: MongoUnitOfWork, settings: Settings) -> None:
+        self.settings = settings
         self.resource = uow.resource
         self.database = uow.resource.database
         self.session = uow.session
@@ -36,15 +40,22 @@ class Context(ContextProtocol):
 
     @cached_property
     def invoice_reader(self) -> InvoiceReaderProtocol:
-        raise RuntimeError("No invoice reader yet")
+        # Until the real reader exists
+        return FakeInvoiceReader()
 
     async def get_pos_manager(self) -> POSManagerProtocol:
+        if self.settings.pos_mode == PosMode.FAKE:
+            return FakePOSManager(database=self.database)
+
         raise RuntimeError("No real POS yet: use POS_MODE=fake")
 
 
 class ContextProvider:
+    def __init__(self, settings: Settings) -> None:
+        self.settings = settings
+
     def __call__(self, uow: UnitOfWorkProtocol) -> Context:
         if not isinstance(uow, MongoUnitOfWork):
             raise RuntimeError()
 
-        return Context(uow=uow)
+        return Context(uow=uow, settings=self.settings)

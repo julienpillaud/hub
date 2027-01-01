@@ -10,11 +10,9 @@ from pymongo.synchronous.database import Database
 from app.domain.deliveries.entities import (
     Delivery,
     DeliveryLine,
-    Invoice,
     SupplierReference,
 )
 from tests.factories.fake import faker
-from tests.mocks.reader import FakeInvoiceReader
 
 INVOICES_PATH = Path(__file__).resolve().parents[1] / "invoices"
 
@@ -108,14 +106,6 @@ class SupplierReferenceFactory(BaseMongoFactory[SupplierReference]):
 
 
 class InvoiceFactory:
-    def __init__(self, invoice_reader: FakeInvoiceReader) -> None:
-        self.invoice_reader = invoice_reader
-
     def create_one(self, name: str) -> bytes:
-        # What must be read in each invoice is next to it (simple.pdf, simple.json)
         path = INVOICES_PATH / name
-        document = path.read_bytes()
-        expected = path.with_suffix(".json").read_text()
-        invoice = Invoice.model_validate_json(expected)
-        self.invoice_reader.add_invoice(document=document, invoice=invoice)
-        return document
+        return path.read_bytes()

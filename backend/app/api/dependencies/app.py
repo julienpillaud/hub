@@ -7,9 +7,8 @@ from fastapi.requests import Request
 
 from app.core.context import ContextProvider
 from app.core.domain import Domain, DomainScope
-from app.core.fake_context import FakeContextProvider
 from app.core.protocols import ContextProviderProtocol, UnitOfWorkProtocol
-from app.core.settings import PosMode, Settings
+from app.core.settings import Settings
 from app.infrastructure.mongo.uow import MongoUnitOfWork
 
 
@@ -26,9 +25,7 @@ def get_uow(request: Request) -> MongoUnitOfWork:
 def get_context_provider(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ContextProviderProtocol:
-    if settings.pos_mode == PosMode.FAKE:
-        return FakeContextProvider()
-    return ContextProvider()
+    return ContextProvider(settings=settings)
 
 
 class DomainProvider:

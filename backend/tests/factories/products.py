@@ -3,13 +3,18 @@ from typing import Any
 
 from cleanstack.factories.mongo.synchronous import BaseMongoFactory
 from cleanstack.mongo import MongoDocument, SyncMongoRepository
+from pydantic import BaseModel
 from pymongo.synchronous.client_session import ClientSession
 from pymongo.synchronous.database import Database
 
 from app.domain.entities import normalize_datetime
 from app.domain.products.entities import Product
 from tests.factories.fake import faker
-from tests.mocks.pos_manager import FakePOSManager, PosProduct
+
+
+class PosProduct(BaseModel):
+    id: str
+    stock_quantity: int
 
 
 class ProductRepository:
@@ -68,10 +73,10 @@ class ProductFactory(BaseMongoFactory[Product]):
 
 
 class PosProductFactory:
-    def __init__(self, pos_manager: FakePOSManager) -> None:
-        self.pos_manager = pos_manager
+    def __init__(self, database: Database[MongoDocument]) -> None:
+        self.database = database
 
     def create_one(self, **kwargs: Any) -> PosProduct:  # noqa: ANN401
         pos_product = generate_pos_product(**kwargs)
-        self.pos_manager.add_products([pos_product])
+        self.database["pos_products"].insert_one(pos_product.model_dump())
         return pos_product

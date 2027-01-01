@@ -4,7 +4,7 @@ from app.domain.entities import DecimalType
 
 
 class OrderLine(BaseModel):
-    product_reference: str
+    online_product_id: str
     quantity: PositiveInt
     price: DecimalType
 

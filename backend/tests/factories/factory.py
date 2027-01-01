@@ -1,6 +1,10 @@
 from pydantic import BaseModel, ConfigDict
 
-from tests.factories.deliveries import InvoiceFactory, SupplierReferenceFactory
+from tests.factories.deliveries import (
+    DeliveryFactory,
+    InvoiceFactory,
+    SupplierReferenceFactory,
+)
 from tests.factories.products import PosProductFactory, ProductFactory
 
 
@@ -9,5 +13,6 @@ class Factory(BaseModel):
 
     products: ProductFactory
     pos_products: PosProductFactory
+    deliveries: DeliveryFactory
     supplier_references: SupplierReferenceFactory
     invoices: InvoiceFactory

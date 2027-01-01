@@ -3,6 +3,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.domain.products.entities import StockEntry
 from app.domain.protocols import POSError, POSManagerProtocol
+from app.domain.sales.entities import Sale
 
 
 class FakePOSManager(POSManagerProtocol):
@@ -17,3 +18,6 @@ class FakePOSManager(POSManagerProtocol):
             )
             if result.matched_count == 0:
                 raise POSError(f"Product {entry.pos_id} not found")
+
+    async def create_sale(self, sale: Sale) -> None:
+        await self.database["pos_sales"].insert_one(sale.model_dump())

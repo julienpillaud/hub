@@ -5,7 +5,11 @@ from app.domain.deliveries.repository import (
     SupplierReferenceRepositoryProtocol,
 )
 from app.domain.products.repository import ProductRepositoryProtocol
-from app.domain.protocols import InvoiceReaderProtocol, POSManagerProtocol
+from app.domain.protocols import (
+    InvoiceReaderProtocol,
+    OnlineShopManagerProtocol,
+    POSManagerProtocol,
+)
 
 
 class ContextProtocol(Protocol):
@@ -22,3 +26,5 @@ class ContextProtocol(Protocol):
     def invoice_reader(self) -> InvoiceReaderProtocol: ...
 
     async def get_pos_manager(self) -> POSManagerProtocol: ...
+
+    async def get_online_shop_manager(self) -> OnlineShopManagerProtocol: ...

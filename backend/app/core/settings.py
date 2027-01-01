@@ -16,6 +16,11 @@ class PosMode(StrEnum):
     FAKE = "fake"  # Simulated POS, stored in the local MongoDB (development only)
 
 
+class OnlineShopMode(StrEnum):
+    LIVE = "live"  # Real online shop
+    FAKE = "fake"  # Simulated online shop, stored in the local MongoDB
+
+
 class DocsConfig(BaseModel):
     docs_url: str | None = None
     redoc_url: str | None = None
@@ -40,6 +45,7 @@ class Settings(BaseSettings):
     mongo_local: bool = False
 
     pos_mode: PosMode = PosMode.LIVE
+    online_shop_mode: OnlineShopMode = OnlineShopMode.LIVE
 
     @computed_field
     @property

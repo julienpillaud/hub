@@ -25,3 +25,10 @@ class ProductRepository(ProductRepositoryProtocol):
 
     async def get_by_id(self, entity_id: EntityId, /) -> Product | None:
         return await self.repository.get_by_id(entity_id)
+
+    async def get_by_online_id(self, online_id: str, /) -> Product | None:
+        result = await self.repository.collection.find_one(
+            {"online_id": online_id},
+            session=self.repository.session,
+        )
+        return self.repository.to_domain_entity(result) if result else None

@@ -254,6 +254,34 @@ def test_create_order_wrong_total(
     assert database["pos_sales"].count_documents({}) == 0
 
 
+def test_create_order_unexpected_error(
+    factory: Factory,
+    client: TestClient,
+    database: Database[MongoDocument],
+) -> None:
+    online_order = factory.online_orders.create_one(online_product_ids=[ONLINE_ID_1])
+    # The online shop gives an order that cannot be read
+    database["online_orders"].update_one(
+        {"external_id": online_order.external_id},
+        {"$set": {"lines": None}},
+    )
+    webhook = factory.webhooks.create_one(
+        external_id=online_order.external_id,
+        order_number=online_order.order_number,
+        status_code=PAID,
+    )
+
+    response = client.post("/api/orders", headers=HEADERS, json=webhook)
+
+    assert response.status_code == status.HTTP_204_NO_CONTENT
+    order = database["orders"].find_one({"external_id": online_order.external_id})
+    assert order
+    assert order["order_number"] == online_order.order_number
+    assert order["sold"] is False
+    assert order["failure"] == "unexpected_error"
+    assert database["pos_sales"].count_documents({}) == 0
+
+
 def test_create_order_invalid_secret(
     factory: Factory,
     client: TestClient,

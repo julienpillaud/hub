@@ -32,7 +32,16 @@ async def create_order(
         order = Order.create(external_id=external_id, order_number=order_number)
         await context.order_repository.save(order)
 
-    await sell_order(context, order_id=order.id)
+    # Keep the order, whatever goes wrong: nobody would know about it otherwise
+    try:
+        await sell_order(context, order_id=order.id)
+    except Exception:
+        logger.exception(f"Order {order.order_number}: unexpected error")
+        await save_failure(
+            context,
+            order=order,
+            failure=OrderFailure.UNEXPECTED_ERROR,
+        )
 
 
 async def sell_order(context: ContextProtocol, /, order_id: EntityId) -> None:

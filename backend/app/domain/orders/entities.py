@@ -49,6 +49,7 @@ class OrderFailure(StrEnum):
     WRONG_TOTAL = "wrong_total"
     UNKNOWN_PRODUCTS = "unknown_products"
     POS_UNAVAILABLE = "pos_unavailable"
+    UNEXPECTED_ERROR = "unexpected_error"
 
 
 class Order(BaseEntity):

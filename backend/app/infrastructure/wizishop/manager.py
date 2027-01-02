@@ -37,5 +37,6 @@ def to_online_order(order: OrderDetail) -> OnlineOrder:
         order_number=order.public_id,
         lines=lines,
         shipping_amount=Decimal(str(order.total_shipping_amount)),
+        discount_amount=Decimal(str(order.total_reduc_amount)),
         total_amount=Decimal(str(order.total_amount)),
     )

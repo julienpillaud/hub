@@ -30,13 +30,14 @@ class OnlineOrder(BaseModel):
     order_number: str
     lines: list[OnlineOrderLine]
     shipping_amount: DecimalType
+    discount_amount: DecimalType
     total_amount: DecimalType  # Paid by the customer
 
     def has_hub_product(self) -> bool:
         return any(line.has_hub_id() for line in self.lines)
 
     def has_correct_total(self) -> bool:
-        amount = self.shipping_amount
+        amount = self.shipping_amount - self.discount_amount
         for line in self.lines:
             amount += line.quantity * line.price
 

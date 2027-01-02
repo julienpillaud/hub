@@ -16,5 +16,5 @@ class Product(BaseEntity):
 
 
 class StockEntry(BaseModel):
-    pos_id: str
+    pos_product_id: str
     quantity: PositiveInt

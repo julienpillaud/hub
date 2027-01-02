@@ -28,12 +28,12 @@ class InvoiceLine(BaseModel):
     reference: str  # Product reference of the supplier
     name: str
     quantity: PositiveInt
-    unit_price: DecimalType
+    price: DecimalType
 
 
 class Invoice(BaseModel):
     supplier: str
-    number: str
+    invoice_number: str
     lines: list[InvoiceLine]
 
 
@@ -43,7 +43,7 @@ class DeliveryLine(InvoiceLine):
 
 class Delivery(BaseEntity):
     supplier: str
-    number: str
+    invoice_number: str
     lines: list[DeliveryLine]
 
     @classmethod
@@ -54,7 +54,7 @@ class Delivery(BaseEntity):
                 reference=invoice_line.reference,
                 name=invoice_line.name,
                 quantity=invoice_line.quantity,
-                unit_price=invoice_line.unit_price,
+                price=invoice_line.price,
                 product_id=catalog.find_product_id(invoice_line.reference),
             )
             lines.append(line)
@@ -62,6 +62,6 @@ class Delivery(BaseEntity):
         return cls(
             id=uuid.uuid7(),
             supplier=invoice.supplier,
-            number=invoice.number,
+            invoice_number=invoice.invoice_number,
             lines=lines,
         )

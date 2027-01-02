@@ -45,7 +45,7 @@ def generate_delivery(**kwargs: Any) -> Delivery:  # noqa: ANN401
             reference=faker.bothify("REF-####"),
             name=faker.word(),
             quantity=faker.random_int(min=1, max=100),
-            unit_price=faker.pydecimal(right_digits=2, positive=True, max_value=200),
+            price=faker.pydecimal(right_digits=2, positive=True, max_value=200),
             product_id=product_id,
         )
         lines.append(line)
@@ -53,7 +53,7 @@ def generate_delivery(**kwargs: Any) -> Delivery:  # noqa: ANN401
     return Delivery(
         id=uuid.uuid7(),
         supplier=kwargs.get("supplier", faker.company()),
-        number=kwargs.get("number", faker.bothify("F-####")),
+        invoice_number=kwargs.get("invoice_number", faker.bothify("F-####")),
         lines=lines,
     )
 

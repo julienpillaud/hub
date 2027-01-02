@@ -13,11 +13,11 @@ class FakePOSManager(POSManagerProtocol):
     async def add_stock(self, reason: str, entries: list[StockEntry]) -> None:
         for entry in entries:
             result = await self.database["pos_products"].update_one(
-                {"id": entry.pos_id},
+                {"id": entry.pos_product_id},
                 {"$inc": {"stock_quantity": entry.quantity}},
             )
             if result.matched_count == 0:
-                raise POSError(f"Product {entry.pos_id} not found")
+                raise POSError(f"Product {entry.pos_product_id} not found")
 
     async def create_sale(self, sale: Sale) -> None:
         await self.database["pos_sales"].insert_one(sale.model_dump())

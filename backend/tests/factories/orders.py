@@ -1,9 +1,13 @@
+import datetime
+import uuid
 from typing import Any
 
-from cleanstack.mongo import MongoDocument
+from cleanstack.factories.mongo.synchronous import BaseMongoFactory
+from cleanstack.mongo import MongoDocument, SyncMongoRepository
+from pymongo.synchronous.client_session import ClientSession
 from pymongo.synchronous.database import Database
 
-from app.domain.orders.entities import OnlineOrder, OnlineOrderLine
+from app.domain.orders.entities import OnlineOrder, OnlineOrderLine, Order
 from tests.factories.fake import faker
 
 
@@ -40,6 +44,50 @@ class OnlineOrderFactory:
         online_order = generate_online_order(**kwargs)
         self.database["online_orders"].insert_one(online_order.model_dump())
         return online_order
+
+
+class OrderRepository:
+    domain_entity_type = Order
+    collection_name = "orders"
+    searchable_fields = ()
+
+    def __init__(
+        self,
+        database: Database[MongoDocument],
+        session: ClientSession | None = None,
+    ) -> None:
+        self.repository = SyncMongoRepository[Order].from_binding(
+            binding=self,
+            database=database,
+            session=session,
+        )
+
+    def save(self, entity: Order, /) -> None:
+        self.repository.save(entity)
+
+
+def generate_order(**kwargs: Any) -> Order:  # noqa: ANN401
+    online_order = generate_online_order(**kwargs)
+
+    return Order(
+        id=uuid.uuid7(),
+        external_id=online_order.external_id,
+        order_number=online_order.order_number,
+        sold=kwargs.get("sold", False),
+        received_at=datetime.datetime.now(datetime.UTC),
+        online_order=online_order,
+        failure=kwargs.get("failure"),
+        unknown_products=kwargs.get("unknown_products", []),
+    )
+
+
+class OrderFactory(BaseMongoFactory[Order]):
+    def build(self, **kwargs: Any) -> Order:  # noqa: ANN401
+        return generate_order(**kwargs)
+
+    @property
+    def _repository(self) -> OrderRepository:
+        return OrderRepository(database=self.database)
 
 
 class WebhookFactory:

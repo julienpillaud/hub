@@ -7,6 +7,10 @@ from app.domain.protocols import OnlineShopError, POSError
 from app.domain.sales.use_cases import create_sale
 
 
+async def get_orders(context: ContextProtocol, /, sold: bool | None) -> list[Order]:
+    return await context.order_repository.get_all(sold=sold)
+
+
 async def create_order(
     context: ContextProtocol,
     /,

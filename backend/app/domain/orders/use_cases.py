@@ -1,4 +1,5 @@
 from app.domain.context import ContextProtocol
+from app.domain.exceptions import NotFoundError
 from app.domain.logger import logger
 from app.domain.orders.entities import Order
 from app.domain.sales.use_cases import create_sale
@@ -28,7 +29,12 @@ async def create_order(
         logger.error(f"Order {order_number} still to sell: not found in the shop")
         return
 
-    await create_sale(context, online_order=online_order)
+    # Unknown product: nothing is sold, the order is kept
+    try:
+        await create_sale(context, online_order=online_order)
+    except NotFoundError as error:
+        logger.error(f"Order {order_number} still to sell: {error}")
+        return
 
     order.mark_as_sold()
     await context.order_repository.update(order)

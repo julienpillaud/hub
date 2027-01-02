@@ -11,6 +11,15 @@ class OnlineOrderLine(BaseModel):
     quantity: PositiveInt
     price: DecimalType
 
+    def has_hub_id(self) -> bool:
+        # Our ids are uuids, the other products have a hand-written one
+        try:
+            uuid.UUID(self.online_product_id)
+        except ValueError:
+            return False
+
+        return True
+
 
 class OnlineOrder(BaseModel):
     external_id: int
@@ -18,6 +27,9 @@ class OnlineOrder(BaseModel):
     lines: list[OnlineOrderLine]
     shipping_amount: DecimalType
     total_amount: DecimalType  # Paid by the customer
+
+    def has_hub_product(self) -> bool:
+        return any(line.has_hub_id() for line in self.lines)
 
     def has_correct_total(self) -> bool:
         amount = self.shipping_amount

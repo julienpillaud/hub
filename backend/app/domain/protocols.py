@@ -1,7 +1,7 @@
 from typing import BinaryIO, Protocol
 
 from app.domain.deliveries.entities import Invoice
-from app.domain.orders.entities import Order
+from app.domain.orders.entities import OnlineOrder
 from app.domain.products.entities import StockEntry
 from app.domain.sales.entities import Sale
 
@@ -21,7 +21,7 @@ class OnlineShopError(Exception):
 
 
 class OnlineShopManagerProtocol(Protocol):
-    async def get_order(self, external_id: int) -> Order: ...
+    async def get_order(self, external_id: int) -> OnlineOrder | None: ...
 
 
 class InvoiceReaderError(Exception):

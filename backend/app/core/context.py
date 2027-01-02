@@ -7,6 +7,7 @@ from app.domain.deliveries.repository import (
     DeliveryRepositoryProtocol,
     SupplierReferenceRepositoryProtocol,
 )
+from app.domain.orders.repository import OrderRepositoryProtocol
 from app.domain.products.repository import ProductRepositoryProtocol
 from app.domain.protocols import (
     InvoiceReaderProtocol,
@@ -20,6 +21,7 @@ from app.infrastructure.mongo.repositories.deliveries import (
     DeliveryRepository,
     SupplierReferenceRepository,
 )
+from app.infrastructure.mongo.repositories.orders import OrderRepository
 from app.infrastructure.mongo.repositories.products import ProductRepository
 from app.infrastructure.mongo.uow import MongoUnitOfWork
 
@@ -42,6 +44,10 @@ class Context(ContextProtocol):
     @cached_property
     def supplier_reference_repository(self) -> SupplierReferenceRepositoryProtocol:
         return SupplierReferenceRepository(database=self.database, session=self.session)
+
+    @cached_property
+    def order_repository(self) -> OrderRepositoryProtocol:
+        return OrderRepository(database=self.database, session=self.session)
 
     @cached_property
     def invoice_reader(self) -> InvoiceReaderProtocol:

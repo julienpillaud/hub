@@ -1,0 +1,33 @@
+from cleanstack.mongo import AsyncMongoRepository, MongoDocument
+from pymongo.asynchronous.client_session import AsyncClientSession
+from pymongo.asynchronous.database import AsyncDatabase
+
+from app.domain.orders.entities import Order
+from app.domain.orders.repository import OrderRepositoryProtocol
+
+
+class OrderRepository(OrderRepositoryProtocol):
+    domain_entity_type = Order
+    collection_name = "orders"
+    searchable_fields = ()
+
+    def __init__(
+        self,
+        database: AsyncDatabase[MongoDocument],
+        session: AsyncClientSession | None = None,
+    ) -> None:
+        self.repository = AsyncMongoRepository[Order].from_binding(
+            binding=self,
+            database=database,
+            session=session,
+        )
+
+    async def get_by_external_id(self, external_id: int, /) -> Order | None:
+        result = await self.repository.collection.find_one(
+            {"external_id": external_id},
+            session=self.repository.session,
+        )
+        return self.repository.to_domain_entity(result) if result else None
+
+    async def save(self, entity: Order, /) -> None:
+        await self.repository.save(entity)

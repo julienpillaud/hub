@@ -1,12 +1,12 @@
 from app.domain.context import ContextProtocol
 from app.domain.exceptions import NotFoundError
-from app.domain.orders.entities import Order
+from app.domain.orders.entities import OnlineOrder
 from app.domain.sales.entities import Sale, SaleLine
 
 
-async def create_sale(context: ContextProtocol, /, order: Order) -> None:
+async def create_sale(context: ContextProtocol, /, online_order: OnlineOrder) -> None:
     lines = []
-    for order_line in order.lines:
+    for order_line in online_order.lines:
         product = await context.product_repository.get_by_online_id(
             order_line.online_product_id
         )

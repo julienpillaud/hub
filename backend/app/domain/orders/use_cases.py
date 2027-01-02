@@ -7,7 +7,7 @@ from app.domain.exceptions import NotFoundError
 from app.domain.logger import logger
 from app.domain.orders.entities import Order, OrderFailure
 from app.domain.protocols import OnlineShopError, POSError
-from app.domain.sales.use_cases import create_sale
+from app.domain.sales.entities import Sale
 
 
 async def get_orders(context: ContextProtocol, /, sold: bool | None) -> list[Order]:
@@ -35,11 +35,7 @@ async def create_order(
     await sell_order(context, order_id=order.id)
 
 
-async def sell_order(  # noqa: PLR0911
-    context: ContextProtocol,
-    /,
-    order_id: EntityId,
-) -> None:
+async def sell_order(context: ContextProtocol, /, order_id: EntityId) -> None:
     order = await context.order_repository.get_by_id(order_id)
     if not order:
         raise NotFoundError(f"Order '{order_id}' not found")
@@ -77,13 +73,17 @@ async def sell_order(  # noqa: PLR0911
         return
 
     # No partial sale: every product must be known
+    sale = Sale(lines=[], shipping_amount=online_order.shipping_amount)
     unknown_products = []
-    for line in online_order.lines:
+    for order_line in online_order.lines:
         product = await context.product_repository.get_by_online_id(
-            line.online_product_id
+            order_line.online_product_id
         )
         if not product:
-            unknown_products.append(line.online_product_id)
+            unknown_products.append(order_line.online_product_id)
+            continue
+
+        sale.add_line(product=product, order_line=order_line)
 
     if unknown_products:
         await save_failure(
@@ -95,13 +95,13 @@ async def sell_order(  # noqa: PLR0911
         return
 
     try:
-        await create_sale(context, online_order=online_order)
+        pos_manager = await context.get_pos_manager()
+        await pos_manager.create_sale(sale)
     except POSError:
         await save_failure(context, order=order, failure=OrderFailure.POS_UNAVAILABLE)
-        return
-
-    order.mark_as_sold()
-    await context.order_repository.update(order)
+    else:
+        order.mark_as_sold()
+        await context.order_repository.update(order)
 
 
 async def save_failure(

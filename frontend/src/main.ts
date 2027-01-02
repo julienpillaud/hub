@@ -1,15 +1,17 @@
 import './assets/main.css'
-import Aura from '@openvue/themes/aura'
 import OpenVue from 'openvue/config'
 import { createApp } from 'vue'
 
 import App from './App.vue'
+import router from './router'
+import theme from './theme'
 
 const app = createApp(App)
 
+app.use(router)
 app.use(OpenVue, {
   theme: {
-    preset: Aura,
+    preset: theme,
     options: {
       darkModeSelector: false,
     },

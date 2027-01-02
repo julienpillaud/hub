@@ -1,1 +1,37 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/inter';
+
+/* All the colors of the app. "static": kept even when only the OpenVue theme uses them */
+@theme static {
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+
+  --color-page: #fbf9f5; /* page background, active tab */
+  --color-surface: #fff; /* cards, menus, drawer */
+  --color-text: #1b1840; /* main text */
+  --color-text-soft: #3d3a5c; /* text of a problem */
+  --color-muted: #77748c; /* date, details */
+  --color-menu-text: #6b6880; /* inactive tab, close icon */
+  --color-accent: #7c3aed; /* logo, active tab on phones */
+  --color-button: #ede9fe; /* buttons, count in the menu */
+  --color-button-hover: #ddd6fe; /* hovered button */
+  --color-button-text: #6d28d9; /* text of the buttons and of the count */
+  --color-warning: #f5a524; /* problem to fix */
+  --color-error: #ef4444; /* service down */
+  --color-tag: #fef3c7; /* "Inconnu" tag */
+  --color-tag-text: #92400e; /* text of this tag */
+  --color-border: #efedf3; /* lines of the drawer */
+  --color-border-total: #d9d6e3; /* line of the total */
+  --color-border-menu: #ece6da; /* line of the left menu */
+  --color-border-nav: #e9e6ee; /* line of the bottom menu */
+  --color-hover: #f4f2f7; /* hovered close icon */
+}
+
+@layer base {
+  body {
+    @apply bg-page text-text text-sm antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+}

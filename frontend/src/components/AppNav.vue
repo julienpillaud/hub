@@ -35,7 +35,9 @@ const links = [{ name: 'orders', label: 'Commandes', icon: Inbox }]
   </aside>
 
   <!-- Phones: bottom menu -->
-  <nav class="fixed inset-x-0 bottom-0 flex border-t border-border-nav bg-surface py-3 md:hidden">
+  <nav
+    class="fixed inset-x-0 bottom-0 z-20 flex border-t border-border-nav bg-surface py-3 md:hidden"
+  >
     <RouterLink
       v-for="link in links"
       :key="link.name"

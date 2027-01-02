@@ -88,7 +88,7 @@ it('shows a card for each order to sell', async () => {
   const cards = wrapper.findAll('main li')
   expect(cards).toHaveLength(2)
   expect(getText(cards[0]!)).toContain('Commande 007200')
-  expect(getText(cards[0]!)).toContain('2 janvier à 10h43')
+  expect(getText(cards[0]!)).toContain('02/01/2027 à 10h43')
   expect(getText(cards[0]!)).toContain('24,44 €')
   expect(getText(cards[1]!)).toContain('Commande 007215')
   expect(getText(wrapper.get('aside a'))).toBe('Commandes 2')
@@ -179,7 +179,7 @@ it('opens the details of an order', async () => {
 
   const drawer = findDrawer()
   expect(getText(drawer.get('h2'))).toBe('Commande 007200')
-  expect(getText(drawer)).toContain('2 janvier à 10h43')
+  expect(getText(drawer)).toContain('02/01/2027 à 10h43')
   expect(getText(drawer)).toContain('Produits inconnus')
   const lines = drawer.findAll('li')
   expect(lines).toHaveLength(3)
@@ -393,4 +393,91 @@ it('tells the user when an order cannot be marked as handled', async () => {
   )
   expect(wrapper.findAll('main li')).toHaveLength(1)
   expect(button.attributes('disabled')).toBeUndefined()
+})
+
+const HANDLED: Order = {
+  ...ORDER,
+  id: '019b7e2c-5a10-7c3e-9f41-2d6b8a0c1e05',
+  order_number: '007190',
+  status: 'handled',
+  handled_at: '2027-01-03T08:05:00Z',
+}
+
+function findListButton(wrapper: Awaited<ReturnType<typeof mountApp>>, label: string) {
+  return wrapper.findAll('main button').find((button) => button.text() === label)!
+}
+
+it('shows the handled orders', async () => {
+  api.get.mockResolvedValueOnce({ data: [ORDER] }).mockResolvedValueOnce({ data: [HANDLED] })
+  const wrapper = await mountApp()
+
+  await findListButton(wrapper, 'Traitées').trigger('click')
+  await flushPromises()
+
+  expect(api.get).toHaveBeenLastCalledWith('/orders', { params: { order_status: 'handled' } })
+  expect(wrapper.get('main').text()).toContain('Marquées comme traitées à la main')
+  const cards = wrapper.findAll('main li')
+  expect(cards).toHaveLength(1)
+  expect(getText(cards[0]!)).toContain('Commande 007190')
+  expect(getText(cards[0]!)).toContain('Produits inconnus')
+  // The date of the order, then the date it was handled
+  expect(getText(cards[0]!)).toContain('02/01/2027 à')
+  expect(getText(cards[0]!)).toContain('Traitée le 03/01/2027')
+  // The menu only counts the orders to send
+  expect(getText(wrapper.get('aside a'))).toBe('Commandes 1')
+})
+
+it('opens a handled order without any button', async () => {
+  api.get.mockResolvedValueOnce({ data: [] }).mockResolvedValueOnce({ data: [HANDLED] })
+  const wrapper = await mountApp()
+  await findListButton(wrapper, 'Traitées').trigger('click')
+  await flushPromises()
+
+  await wrapper.get('main li').trigger('click')
+
+  expect(getText(findDrawer())).toContain('Orval 33cL')
+  // Only the date of the order
+  expect(getText(findDrawer())).toContain('02/01/2027 à')
+  expect(getText(findDrawer())).not.toContain('Traitée le')
+  expect(findButton('Envoyer en caisse')).toBeUndefined()
+  expect(findButton('Marquer comme traitée')).toBeUndefined()
+})
+
+it('says when there is no handled order', async () => {
+  api.get.mockResolvedValue({ data: [] })
+  const wrapper = await mountApp()
+
+  await findListButton(wrapper, 'Traitées').trigger('click')
+  await flushPromises()
+
+  expect(wrapper.get('main').text()).toContain('Aucune commande traitée')
+})
+
+it('reloads the orders to send when coming back to them', async () => {
+  api.get
+    .mockResolvedValueOnce({ data: [] })
+    .mockResolvedValueOnce({ data: [HANDLED] })
+    .mockResolvedValueOnce({ data: [ORDER] })
+  const wrapper = await mountApp()
+  await findListButton(wrapper, 'Traitées').trigger('click')
+  await flushPromises()
+
+  await findListButton(wrapper, 'À envoyer').trigger('click')
+  await flushPromises()
+
+  expect(getText(wrapper.get('main li'))).toContain('Commande 007200')
+})
+
+it('does not ask to report a handled order', async () => {
+  api.get
+    .mockResolvedValueOnce({ data: [] })
+    .mockResolvedValueOnce({ data: [{ ...HANDLED, failure: 'unexpected_error' }] })
+  const wrapper = await mountApp()
+
+  await findListButton(wrapper, 'Traitées').trigger('click')
+  await flushPromises()
+
+  const card = getText(wrapper.get('main li'))
+  expect(card).toContain('Erreur imprévue')
+  expect(card).not.toContain('à signaler')
 })

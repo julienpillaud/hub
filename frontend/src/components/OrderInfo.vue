@@ -18,7 +18,10 @@ defineProps<{ order: Order }>()
     <span class="mt-1.5 size-2 shrink-0 rounded-full" :class="FAILURES[order.failure].color"></span>
     <span>
       {{ FAILURES[order.failure].label }}
-      <span v-if="order.failure === 'unexpected_error'" class="font-normal text-muted">
+      <span
+        v-if="order.failure === 'unexpected_error' && order.status === 'to_send'"
+        class="font-normal text-muted"
+      >
         : à signaler
       </span>
     </span>

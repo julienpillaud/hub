@@ -85,16 +85,18 @@ const canSend = computed(() => {
       </div>
     </template>
 
-    <template #footer>
+    <!-- Nothing more to do on a handled order -->
+    <template v-if="order?.status === 'to_send'" #footer>
       <Button
-        v-if="order && canSend"
+        v-if="canSend"
         label="Envoyer en caisse"
+        icon="oi oi-send"
         class="w-full"
         :disabled="saving"
         @click="sellOrder(order)"
       />
       <Button
-        v-else-if="order"
+        v-else
         label="Marquer comme traitée"
         severity="secondary"
         class="w-full"

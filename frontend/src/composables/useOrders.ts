@@ -2,26 +2,27 @@ import { useToast } from 'openvue/usetoast'
 import { ref } from 'vue'
 
 import api from '@/services/api'
-import type { Order } from '@/types/orders'
+import type { Order, OrderStatus } from '@/types/orders'
 import { FAILURES } from '@/utils/failures'
 
 // Orders to sell, shared by the page and the count in the menu
 const orders = ref<Order[]>([])
 // True once the list has been received, so "no order" is never shown too early
 const loaded = ref(false)
+// Same for the orders marked as handled
+const handledOrders = ref<Order[]>([])
+const handledLoaded = ref(false)
 // True while an order is updated: two sales at the same time could sell it twice
 const saving = ref(false)
 
 export function useOrders() {
   const toast = useToast()
 
-  // False when the list could not be loaded
-  async function fetchOrders() {
+  // Null when the list could not be loaded
+  async function loadOrders(status: OrderStatus) {
     try {
-      const response = await api.get('/orders', { params: { order_status: 'to_send' } })
-      orders.value = response.data
-      loaded.value = true
-      return true
+      const response = await api.get<Order[]>('/orders', { params: { order_status: status } })
+      return response.data
     } catch (e) {
       console.error(e)
       toast.add({
@@ -30,8 +31,26 @@ export function useOrders() {
         detail: 'Le chargement des commandes a échoué',
         life: 5000,
       })
-      return false
+      return null
     }
+  }
+
+  // False when the list could not be loaded
+  async function fetchOrders() {
+    const data = await loadOrders('to_send')
+    if (!data) return false
+
+    orders.value = data
+    loaded.value = true
+    return true
+  }
+
+  async function fetchHandledOrders() {
+    const data = await loadOrders('handled')
+    if (!data) return
+
+    handledOrders.value = data
+    handledLoaded.value = true
   }
 
   async function sellOrder(order: Order) {
@@ -97,5 +116,15 @@ export function useOrders() {
     toast.add({ severity: 'success', summary: 'Commande traitée', life: 5000 })
   }
 
-  return { orders, loaded, saving, fetchOrders, sellOrder, markAsHandled }
+  return {
+    orders,
+    loaded,
+    handledOrders,
+    handledLoaded,
+    saving,
+    fetchOrders,
+    fetchHandledOrders,
+    sellOrder,
+    markAsHandled,
+  }
 }

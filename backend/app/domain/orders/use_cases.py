@@ -35,6 +35,8 @@ async def create_order(
         await sell_order(context, order=order)
     except DomainError as error:
         logger.error(f"Order {order_number} still to sell: {error}")
+        # Keep what was read from the online shop
+        await context.order_repository.update(order)
 
 
 async def sell_order(context: ContextProtocol, /, order: Order) -> None:
@@ -48,6 +50,8 @@ async def sell_order(context: ContextProtocol, /, order: Order) -> None:
     if not online_order.has_hub_product():
         await context.order_repository.remove(order)
         return
+
+    order.attach_online_order(online_order)
 
     # The sale must match what the customer paid (discount...)
     if not online_order.has_correct_total():

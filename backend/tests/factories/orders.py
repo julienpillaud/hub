@@ -16,6 +16,7 @@ def generate_online_order(**kwargs: Any) -> OnlineOrder:  # noqa: ANN401
     for online_product_id in kwargs.get("online_product_ids", [faker.hexify("^" * 32)]):
         line = OnlineOrderLine(
             online_product_id=online_product_id,
+            name=faker.word(),
             quantity=faker.random_int(min=1, max=12),
             price=faker.pydecimal(right_digits=2, positive=True, max_value=200),
         )

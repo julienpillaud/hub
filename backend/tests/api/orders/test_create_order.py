@@ -40,6 +40,12 @@ def test_create_order(
     assert order
     assert order["order_number"] == online_order.order_number
     assert order["sold"] is True
+    assert order["received_at"]
+
+    assert len(order["online_order"]["lines"]) == lines_count
+    assert order["online_order"]["lines"][0]["name"] == online_order.lines[0].name
+    assert order["online_order"]["lines"][1]["name"] == online_order.lines[1].name
+    assert order["online_order"]["total_amount"] == float(online_order.total_amount)
 
     assert database["pos_sales"].count_documents({}) == 1
     sale = database["pos_sales"].find_one()
@@ -117,6 +123,8 @@ def test_create_order_unknown_product(
     order = database["orders"].find_one({"external_id": online_order.external_id})
     assert order
     assert order["sold"] is False
+    assert order["online_order"]["lines"][0]["name"] == online_order.lines[0].name
+    assert order["online_order"]["lines"][1]["name"] == online_order.lines[1].name
     # No partial sale
     assert database["pos_sales"].count_documents({}) == 0
 
@@ -208,6 +216,7 @@ def test_create_order_not_found(
     assert order
     assert order["order_number"] == "007200"
     assert order["sold"] is False
+    assert order["online_order"] is None
     assert database["pos_sales"].count_documents({}) == 0
 
 

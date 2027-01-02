@@ -26,6 +26,7 @@ def to_online_order(order: OrderDetail) -> OnlineOrder:
         for sku in shipping.skus:
             line = OnlineOrderLine(
                 online_product_id=sku.sku,
+                name=sku.title,
                 quantity=sku.quantity,
                 price=Decimal(str(sku.price)),
             )

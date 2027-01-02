@@ -1,3 +1,4 @@
+import datetime
 import uuid
 
 from cleanstack.mongo import MongoDocument
@@ -5,7 +6,7 @@ from fastapi import status
 from fastapi.testclient import TestClient
 from pymongo.synchronous.database import Database
 
-from app.domain.orders.entities import OrderFailure
+from app.domain.orders.entities import OrderFailure, OrderStatus
 from tests.factories.factory import Factory
 
 ONLINE_ID = uuid.uuid7().hex
@@ -30,7 +31,7 @@ def test_sell_order(
     assert response.status_code == status.HTTP_204_NO_CONTENT
     sold_order = database["orders"].find_one({"external_id": order.external_id})
     assert sold_order
-    assert sold_order["sold"] is True
+    assert sold_order["status"] == "sold"
     assert sold_order["failure"] is None
     assert sold_order["unknown_products"] == []
 
@@ -57,7 +58,7 @@ def test_sell_order_still_to_sell(
     assert response.status_code == status.HTTP_204_NO_CONTENT
     failed_order = database["orders"].find_one({"external_id": order.external_id})
     assert failed_order
-    assert failed_order["sold"] is False
+    assert failed_order["status"] == "to_send"
     # The new failure replaces the old one
     assert failed_order["failure"] == "unknown_products"
     assert failed_order["unknown_products"] == [ONLINE_ID]
@@ -89,12 +90,34 @@ def test_sell_order_already_sold(
 ) -> None:
     factory.products.create_one(online_id=ONLINE_ID)
     online_order = factory.online_orders.create_one(online_product_ids=[ONLINE_ID])
-    order = factory.orders.create_one(external_id=online_order.external_id, sold=True)
+    order = factory.orders.create_one(
+        external_id=online_order.external_id, status=OrderStatus.SOLD
+    )
 
     response = client.post(f"/api/orders/{order.id}/sales")
 
     assert response.status_code == status.HTTP_204_NO_CONTENT
     # Not sold again
+    assert database["pos_sales"].count_documents({}) == 0
+
+
+def test_sell_order_already_handled(
+    factory: Factory,
+    client: TestClient,
+    database: Database[MongoDocument],
+) -> None:
+    factory.products.create_one(online_id=ONLINE_ID)
+    online_order = factory.online_orders.create_one(online_product_ids=[ONLINE_ID])
+    order = factory.orders.create_one(
+        external_id=online_order.external_id,
+        failure=OrderFailure.POS_UNAVAILABLE,
+        status=OrderStatus.HANDLED,
+        handled_at=datetime.datetime(2027, 1, 1, tzinfo=datetime.UTC),
+    )
+
+    response = client.post(f"/api/orders/{order.id}/sales")
+
+    assert response.status_code == status.HTTP_204_NO_CONTENT
     assert database["pos_sales"].count_documents({}) == 0
 
 

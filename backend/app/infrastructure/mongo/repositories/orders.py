@@ -4,7 +4,7 @@ from pymongo import ASCENDING
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.domain.orders.entities import Order
+from app.domain.orders.entities import Order, OrderStatus
 from app.domain.orders.repository import OrderRepositoryProtocol
 
 
@@ -24,10 +24,10 @@ class OrderRepository(OrderRepositoryProtocol):
             session=session,
         )
 
-    async def get_all(self, sold: bool | None) -> list[Order]:
+    async def get_all(self, status: OrderStatus | None) -> list[Order]:
         query = {}
-        if sold is not None:
-            query = {"sold": sold}
+        if status:
+            query = {"status": status}
 
         # Oldest order first
         cursor = self.repository.collection.find(

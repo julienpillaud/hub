@@ -1,5 +1,5 @@
 from app.domain.context import ContextProtocol
-from app.domain.exceptions import NotFoundError
+from app.domain.exceptions import DomainError, NotFoundError
 from app.domain.logger import logger
 from app.domain.orders.entities import Order
 from app.domain.sales.use_cases import create_sale
@@ -22,19 +22,20 @@ async def create_order(
         order = Order.create(external_id=external_id, order_number=order_number)
         await context.order_repository.save(order)
 
+    try:
+        await sell_order(context, order=order)
+    except DomainError as error:
+        logger.error(f"Order {order_number} still to sell: {error}")
+
+
+async def sell_order(context: ContextProtocol, /, order: Order) -> None:
     # Read the order: the message does not contain its products
     online_shop_manager = await context.get_online_shop_manager()
-    online_order = await online_shop_manager.get_order(external_id)
+    online_order = await online_shop_manager.get_order(order.external_id)
     if not online_order:
-        logger.error(f"Order {order_number} still to sell: not found in the shop")
-        return
+        raise NotFoundError(f"Order '{order.external_id}' not found")
 
-    # Unknown product: nothing is sold, the order is kept
-    try:
-        await create_sale(context, online_order=online_order)
-    except NotFoundError as error:
-        logger.error(f"Order {order_number} still to sell: {error}")
-        return
+    await create_sale(context, online_order=online_order)
 
     order.mark_as_sold()
     await context.order_repository.update(order)

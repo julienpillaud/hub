@@ -1,6 +1,6 @@
 import pytest
 
-from app.core.settings import AppEnvironment, PosMode, Settings
+from app.core.settings import AppEnvironment, OnlineShopMode, PosMode, Settings
 
 
 class SettingsOverride:
@@ -21,4 +21,6 @@ def settings() -> Settings:
         mongo_database="hub_test",
         mongo_local=True,
         pos_mode=PosMode.FAKE,
+        online_shop_mode=OnlineShopMode.FAKE,
+        wizishop_webhook_secret="webhook-secret",
     )

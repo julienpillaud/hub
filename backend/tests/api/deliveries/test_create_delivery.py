@@ -28,7 +28,7 @@ def test_create_delivery(
     assert response.status_code == status.HTTP_201_CREATED
     result = response.json()
     assert result["supplier"] == "Brasserie Fictive du Moulin"
-    assert result["number"] == "F-2026-0142"
+    assert result["invoice_number"] == "F-2026-0142"
     assert len(result["lines"]) == lines_count
     assert result["lines"][0]["product_id"] == str(product.id)
     # Unknown references: the lines wait for a product

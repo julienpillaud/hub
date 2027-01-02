@@ -41,9 +41,13 @@ class DeliveryRepository(DeliveryRepositoryProtocol):
         items = await cursor.to_list()
         return [self.repository.to_domain_entity(item) for item in items]
 
-    async def get_by_number(self, supplier: str, number: str) -> Delivery | None:
+    async def get_by_invoice_number(
+        self,
+        supplier: str,
+        invoice_number: str,
+    ) -> Delivery | None:
         result = await self.repository.collection.find_one(
-            {"supplier": supplier, "number": number},
+            {"supplier": supplier, "invoice_number": invoice_number},
             session=self.repository.session,
         )
         return self.repository.to_domain_entity(result) if result else None

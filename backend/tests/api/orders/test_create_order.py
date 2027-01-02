@@ -1,0 +1,206 @@
+from cleanstack.mongo import MongoDocument
+from fastapi import status
+from fastapi.testclient import TestClient
+from pymongo.synchronous.database import Database
+
+from tests.factories.factory import Factory
+
+HEADERS = {"Wizishop-Webhook-Secret": "webhook-secret"}
+NOT_PAID = 0
+PAID = 20
+
+
+def test_create_order(
+    factory: Factory,
+    client: TestClient,
+    database: Database[MongoDocument],
+) -> None:
+    lines_count = 2
+    product_1 = factory.products.create_one(online_id="online-1")
+    product_2 = factory.products.create_one(online_id="online-2")
+    online_order = factory.online_orders.create_one(
+        online_product_ids=["online-1", "online-2"],
+    )
+    webhook = factory.webhooks.create_one(
+        external_id=online_order.external_id,
+        order_number=online_order.order_number,
+        status_code=PAID,
+    )
+
+    response = client.post("/api/orders", headers=HEADERS, json=webhook)
+
+    assert response.status_code == status.HTTP_204_NO_CONTENT
+    order = database["orders"].find_one({"external_id": online_order.external_id})
+    assert order
+    assert order["order_number"] == online_order.order_number
+    assert order["sold"] is True
+
+    assert database["pos_sales"].count_documents({}) == 1
+    sale = database["pos_sales"].find_one()
+    assert sale
+    assert len(sale["lines"]) == lines_count
+    assert sale["lines"][0]["pos_product_id"] == product_1.pos_id
+    assert sale["lines"][0]["quantity"] == online_order.lines[0].quantity
+    assert sale["lines"][0]["price"] == float(online_order.lines[0].price)
+    assert sale["lines"][1]["pos_product_id"] == product_2.pos_id
+    assert sale["lines"][1]["quantity"] == online_order.lines[1].quantity
+    assert sale["lines"][1]["price"] == float(online_order.lines[1].price)
+
+
+def test_create_order_twice(
+    factory: Factory,
+    client: TestClient,
+    database: Database[MongoDocument],
+) -> None:
+    factory.products.create_one(online_id="online-1")
+    online_order = factory.online_orders.create_one(online_product_ids=["online-1"])
+    webhook = factory.webhooks.create_one(
+        external_id=online_order.external_id,
+        order_number=online_order.order_number,
+        status_code=PAID,
+    )
+    client.post("/api/orders", headers=HEADERS, json=webhook)
+
+    response = client.post("/api/orders", headers=HEADERS, json=webhook)
+
+    assert response.status_code == status.HTTP_204_NO_CONTENT
+    # Sold only once
+    assert database["orders"].count_documents({}) == 1
+    assert database["pos_sales"].count_documents({}) == 1
+
+
+def test_create_order_not_paid(
+    factory: Factory,
+    client: TestClient,
+    database: Database[MongoDocument],
+) -> None:
+    factory.products.create_one(online_id="online-1")
+    online_order = factory.online_orders.create_one(online_product_ids=["online-1"])
+    webhook = factory.webhooks.create_one(
+        external_id=online_order.external_id,
+        order_number=online_order.order_number,
+        status_code=NOT_PAID,
+    )
+
+    response = client.post("/api/orders", headers=HEADERS, json=webhook)
+
+    assert response.status_code == status.HTTP_204_NO_CONTENT
+    assert database["orders"].count_documents({}) == 0
+    assert database["pos_sales"].count_documents({}) == 0
+
+
+def test_create_order_unknown_product(
+    factory: Factory,
+    client: TestClient,
+    database: Database[MongoDocument],
+) -> None:
+    factory.products.create_one(online_id="online-1")
+    online_order = factory.online_orders.create_one(
+        online_product_ids=["online-1", "unknown"],
+    )
+    webhook = factory.webhooks.create_one(
+        external_id=online_order.external_id,
+        order_number=online_order.order_number,
+        status_code=PAID,
+    )
+
+    response = client.post("/api/orders", headers=HEADERS, json=webhook)
+
+    assert response.status_code == status.HTTP_204_NO_CONTENT
+    order = database["orders"].find_one({"external_id": online_order.external_id})
+    assert order
+    assert order["sold"] is False
+    # No partial sale
+    assert database["pos_sales"].count_documents({}) == 0
+
+
+def test_create_order_still_to_sell(
+    factory: Factory,
+    client: TestClient,
+    database: Database[MongoDocument],
+) -> None:
+    online_order = factory.online_orders.create_one(online_product_ids=["online-1"])
+    webhook = factory.webhooks.create_one(
+        external_id=online_order.external_id,
+        order_number=online_order.order_number,
+        status_code=PAID,
+    )
+    client.post("/api/orders", headers=HEADERS, json=webhook)
+    # The missing product is added, then the message comes again
+    factory.products.create_one(online_id="online-1")
+
+    response = client.post("/api/orders", headers=HEADERS, json=webhook)
+
+    assert response.status_code == status.HTTP_204_NO_CONTENT
+    assert database["orders"].count_documents({}) == 1
+    order = database["orders"].find_one({"external_id": online_order.external_id})
+    assert order
+    assert order["sold"] is True
+    assert database["pos_sales"].count_documents({}) == 1
+
+
+def test_create_order_not_found(
+    factory: Factory,
+    client: TestClient,
+    database: Database[MongoDocument],
+) -> None:
+    webhook = factory.webhooks.create_one(
+        external_id=7101,
+        order_number="007200",
+        status_code=PAID,
+    )
+
+    response = client.post("/api/orders", headers=HEADERS, json=webhook)
+
+    assert response.status_code == status.HTTP_204_NO_CONTENT
+    order = database["orders"].find_one({"external_id": 7101})
+    assert order
+    assert order["order_number"] == "007200"
+    assert order["sold"] is False
+    assert database["pos_sales"].count_documents({}) == 0
+
+
+def test_create_order_wrong_total(
+    factory: Factory,
+    client: TestClient,
+    database: Database[MongoDocument],
+) -> None:
+    factory.products.create_one(online_id="online-1")
+    online_order = factory.online_orders.create_one(
+        online_product_ids=["online-1"],
+        total_amount=0,
+    )
+    webhook = factory.webhooks.create_one(
+        external_id=online_order.external_id,
+        order_number=online_order.order_number,
+        status_code=PAID,
+    )
+
+    response = client.post("/api/orders", headers=HEADERS, json=webhook)
+
+    assert response.status_code == status.HTTP_204_NO_CONTENT
+    order = database["orders"].find_one({"external_id": online_order.external_id})
+    assert order
+    assert order["sold"] is False
+    assert database["pos_sales"].count_documents({}) == 0
+
+
+def test_create_order_invalid_secret(
+    factory: Factory,
+    client: TestClient,
+    database: Database[MongoDocument],
+) -> None:
+    webhook = factory.webhooks.create_one(
+        external_id=7101,
+        order_number="007200",
+        status_code=PAID,
+    )
+
+    response = client.post(
+        "/api/orders",
+        headers={"Wizishop-Webhook-Secret": "invalid"},
+        json=webhook,
+    )
+
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED
+    assert database["orders"].count_documents({}) == 0

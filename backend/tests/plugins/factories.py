@@ -8,6 +8,7 @@ from tests.factories.deliveries import (
     SupplierReferenceFactory,
 )
 from tests.factories.factory import Factory
+from tests.factories.orders import OnlineOrderFactory, WebhookFactory
 from tests.factories.products import PosProductFactory, ProductFactory
 
 
@@ -21,4 +22,6 @@ def factory(
         deliveries=DeliveryFactory(database=database),
         supplier_references=SupplierReferenceFactory(database=database),
         invoices=InvoiceFactory(),
+        online_orders=OnlineOrderFactory(database=database),
+        webhooks=WebhookFactory(),
     )

@@ -1,4 +1,4 @@
-import type { OnlineOrder, OrderFailure } from '@/types/orders'
+import type { OrderFailure } from '@/types/orders'
 
 interface FailureDisplay {
   label: string
@@ -13,13 +13,4 @@ export const FAILURES: Record<OrderFailure, FailureDisplay> = {
   unexpected_error: { label: 'Erreur imprévue', color: 'bg-error' },
   pos_unavailable: { label: 'Caisse injoignable', color: 'bg-warning' },
   online_shop_unavailable: { label: 'Boutique injoignable', color: 'bg-warning' },
-}
-
-// Between what the customer paid and the sum of the lines
-export function getTotalGap(onlineOrder: OnlineOrder) {
-  let amount = onlineOrder.shipping_amount
-  for (const line of onlineOrder.lines) {
-    amount += line.quantity * line.price
-  }
-  return Math.abs(onlineOrder.total_amount - amount)
 }

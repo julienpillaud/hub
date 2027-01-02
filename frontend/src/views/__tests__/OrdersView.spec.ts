@@ -110,16 +110,6 @@ it('asks to report an unexpected error', async () => {
   expect(getText(wrapper.get('main li'))).toContain('Erreur imprévue : à signaler')
 })
 
-it('shows the gap of a wrong total', async () => {
-  const onlineOrder = { ...ORDER.online_order!, total_amount: 19.44 }
-  const order: Order = { ...ORDER, failure: 'wrong_total', online_order: onlineOrder }
-  api.get.mockResolvedValue({ data: [order] })
-
-  const wrapper = await mountApp()
-
-  expect(getText(wrapper.get('main li'))).toContain('Total incorrect : écart de 5,00 €')
-})
-
 it('shows no amount when the online shop could not be read', async () => {
   const order: Order = { ...ORDER, failure: 'online_shop_unavailable', online_order: null }
   api.get.mockResolvedValue({ data: [order] })
@@ -193,6 +183,20 @@ it('opens the details of an order', async () => {
   expect(getText(lines[2]!)).toContain('5,00 €')
   expect(getText(drawer)).toContain('Total payé')
   expect(getText(drawer)).toContain('29,14 €')
+})
+
+it('shows the discount of an order', async () => {
+  const onlineOrder = { ...ORDER.online_order!, discount_amount: 5, total_amount: 19.44 }
+  api.get.mockResolvedValue({ data: [{ ...ORDER, online_order: onlineOrder }] })
+  const wrapper = await mountApp()
+
+  await wrapper.get('main li').trigger('click')
+
+  const lines = findDrawer().findAll('li')
+  expect(lines).toHaveLength(3)
+  expect(getText(lines[1]!)).toContain("Frais d'envoi")
+  expect(getText(lines[2]!)).toContain('Remise')
+  expect(getText(lines[2]!)).toContain('-5,00 €')
 })
 
 it('opens an order without details when the online shop could not be read', async () => {

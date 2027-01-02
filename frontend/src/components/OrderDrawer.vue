@@ -58,6 +58,15 @@ const { selling, sellOrder } = useOrders()
             {{ formatCurrency(order.online_order.shipping_amount) }}
           </span>
         </li>
+        <li
+          v-if="order.online_order.discount_amount > 0"
+          class="flex items-center gap-4 border-t border-border py-3"
+        >
+          <span class="flex-1 font-medium">Remise</span>
+          <span class="font-medium tabular-nums">
+            {{ formatCurrency(-order.online_order.discount_amount) }}
+          </span>
+        </li>
       </ul>
       <div
         class="flex items-baseline justify-between border-t border-border-total pt-4 font-semibold"

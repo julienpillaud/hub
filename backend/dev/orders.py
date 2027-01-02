@@ -53,22 +53,22 @@ CASES = [
             create_line(name="Orval 33cL", quantity=6, price="3.24"),
         ],
     ),
-    # Sold, with its discount
+    # Sold
     Case(
         failure=OrderFailure.POS_UNAVAILABLE,
         lines=[
             create_line(name="Chimay Bleue 33cL", quantity=12, price="2.35"),
             create_line(name="Cantillon Gueuze 37.5cL", quantity=1, price="9.05"),
         ],
-        discount_amount=Decimal("5.00"),
     ),
-    # Same problem
+    # Same problem, with a discount
     Case(
         failure=OrderFailure.WRONG_TOTAL,
         lines=[
             create_line(name="Westmalle Triple 33cL", quantity=12, price="3.40"),
             create_line(name="Rochefort 8 33cL", quantity=6, price="3.50"),
         ],
+        discount_amount=Decimal("5.00"),
     ),
     # New problem: unknown products
     Case(

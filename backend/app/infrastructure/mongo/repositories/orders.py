@@ -1,4 +1,6 @@
+from cleanstack import EntityId
 from cleanstack.mongo import AsyncMongoRepository, MongoDocument
+from pymongo import ASCENDING
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.database import AsyncDatabase
 
@@ -21,6 +23,23 @@ class OrderRepository(OrderRepositoryProtocol):
             database=database,
             session=session,
         )
+
+    async def get_all(self, sold: bool | None) -> list[Order]:
+        query = {}
+        if sold is not None:
+            query = {"sold": sold}
+
+        # Oldest order first
+        cursor = self.repository.collection.find(
+            filter=query,
+            sort=[("_id", ASCENDING)],
+            session=self.repository.session,
+        )
+        items = await cursor.to_list()
+        return [self.repository.to_domain_entity(item) for item in items]
+
+    async def get_by_id(self, entity_id: EntityId, /) -> Order | None:
+        return await self.repository.get_by_id(entity_id)
 
     async def get_by_external_id(self, external_id: int, /) -> Order | None:
         result = await self.repository.collection.find_one(

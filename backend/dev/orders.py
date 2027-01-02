@@ -70,10 +70,10 @@ CASES = [
         ],
         discount_amount=Decimal("5.00"),
     ),
-    # New problem: unknown products
+    # Sold
     Case(
         failure=OrderFailure.ONLINE_SHOP_UNAVAILABLE,
-        lines=[create_line(name=UNKNOWN_PRODUCT, quantity=3, price="12.45")],
+        lines=[create_line(name="Duvel 33cL", quantity=6, price="2.50")],
     ),
     # Same problem
     Case(failure=OrderFailure.ORDER_NOT_FOUND, lines=[]),

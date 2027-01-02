@@ -2,17 +2,24 @@
 import Button from 'openvue/button'
 import Drawer from 'openvue/drawer'
 import Tag from 'openvue/tag'
+import { computed } from 'vue'
 
 import OrderInfo from '@/components/OrderInfo.vue'
 import { useOrders } from '@/composables/useOrders'
 import type { Order } from '@/types/orders'
+import { FAILURES } from '@/utils/failures'
 import { formatCurrency } from '@/utils/format'
 
-defineProps<{ order: Order | null }>()
+const props = defineProps<{ order: Order | null }>()
 
 const visible = defineModel<boolean>('visible', { required: true })
 
-const { selling, sellOrder } = useOrders()
+const { saving, sellOrder, markAsHandled } = useOrders()
+
+const canSend = computed(() => {
+  const failure = props.order?.failure
+  return !failure || FAILURES[failure].canSendAgain
+})
 </script>
 
 <template>
@@ -80,11 +87,19 @@ const { selling, sellOrder } = useOrders()
 
     <template #footer>
       <Button
-        v-if="order"
+        v-if="order && canSend"
         label="Envoyer en caisse"
         class="w-full"
-        :disabled="selling"
+        :disabled="saving"
         @click="sellOrder(order)"
+      />
+      <Button
+        v-else-if="order"
+        label="Marquer comme traitée"
+        severity="secondary"
+        class="w-full"
+        :disabled="saving"
+        @click="markAsHandled(order)"
       />
     </template>
   </Drawer>

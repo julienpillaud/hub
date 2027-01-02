@@ -9,8 +9,8 @@ import { FAILURES } from '@/utils/failures'
 const orders = ref<Order[]>([])
 // True once the list has been received, so "no order" is never shown too early
 const loaded = ref(false)
-// True during a sale: two at the same time could sell an order twice
-const selling = ref(false)
+// True while an order is updated: two sales at the same time could sell it twice
+const saving = ref(false)
 
 export function useOrders() {
   const toast = useToast()
@@ -35,7 +35,7 @@ export function useOrders() {
   }
 
   async function sellOrder(order: Order) {
-    selling.value = true
+    saving.value = true
     try {
       await api.post(`/orders/${order.id}/sales`)
     } catch (e) {
@@ -46,13 +46,13 @@ export function useOrders() {
         detail: "L'envoi en caisse a échoué",
         life: 5000,
       })
-      selling.value = false
+      saving.value = false
       return
     }
 
     // The API does not say if the order was sold: a sold order is no longer in the list
     const reloaded = await fetchOrders()
-    selling.value = false
+    saving.value = false
     if (!reloaded) return
 
     const orderToSell = orders.value.find((item) => item.id === order.id)
@@ -74,5 +74,28 @@ export function useOrders() {
     }
   }
 
-  return { orders, loaded, selling, fetchOrders, sellOrder }
+  async function markAsHandled(order: Order) {
+    saving.value = true
+    try {
+      await api.patch(`/orders/${order.id}`, { handled: true })
+    } catch (e) {
+      console.error(e)
+      toast.add({
+        severity: 'error',
+        summary: 'Erreur',
+        detail: "La commande n'a pas été marquée comme traitée",
+        life: 5000,
+      })
+      saving.value = false
+      return
+    }
+
+    const reloaded = await fetchOrders()
+    saving.value = false
+    if (!reloaded) return
+
+    toast.add({ severity: 'success', summary: 'Commande traitée', life: 5000 })
+  }
+
+  return { orders, loaded, saving, fetchOrders, sellOrder, markAsHandled }
 }

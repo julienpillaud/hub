@@ -8,7 +8,7 @@ import type { Order, OrderFailure } from '@/types/orders'
 
 // Shared by every fresh copy of the modules (see mountApp)
 const { api, toast } = vi.hoisted(() => ({
-  api: { get: vi.fn(), post: vi.fn() },
+  api: { get: vi.fn(), post: vi.fn(), patch: vi.fn() },
   toast: { add: vi.fn() },
 }))
 
@@ -51,13 +51,24 @@ function findDrawer() {
   return body.find('[role="dialog"]')
 }
 
-function findSellButton() {
+function findButton(label: string) {
   return findDrawer()
     .findAll('button')
-    .find((button) => button.text() === 'Envoyer en caisse')!
+    .find((button) => button.text() === label)
+}
+
+function findSellButton() {
+  return findButton('Envoyer en caisse')!
+}
+
+function findHandledButton() {
+  return findButton('Marquer comme traitée')!
 }
 // =============================================================================
 // Tests
+// Sending it again is enough
+const UNREACHABLE: Order = { ...ORDER, failure: 'pos_unavailable' }
+
 beforeEach(() => {
   vi.resetAllMocks()
 })
@@ -239,7 +250,7 @@ it.each(closings)('closes the drawer with %s', async (_, close) => {
 })
 
 it('sells an order', async () => {
-  api.get.mockResolvedValueOnce({ data: [ORDER] }).mockResolvedValueOnce({ data: [] })
+  api.get.mockResolvedValueOnce({ data: [UNREACHABLE] }).mockResolvedValueOnce({ data: [] })
   const wrapper = await mountApp()
   await wrapper.get('main li').trigger('click')
 
@@ -255,26 +266,28 @@ it('sells an order', async () => {
 })
 
 it('shows the new problem of an order still to sell', async () => {
-  const order: Order = { ...ORDER, failure: 'pos_unavailable' }
-  api.get.mockResolvedValueOnce({ data: [ORDER] }).mockResolvedValueOnce({ data: [order] })
+  api.get.mockResolvedValueOnce({ data: [UNREACHABLE] }).mockResolvedValueOnce({ data: [ORDER] })
   const wrapper = await mountApp()
   await wrapper.get('main li').trigger('click')
 
   await findSellButton().trigger('click')
   await flushPromises()
 
-  expect(getText(wrapper.get('main li'))).toContain('Caisse injoignable')
-  expect(getText(findDrawer())).toContain('Caisse injoignable')
+  expect(getText(wrapper.get('main li'))).toContain('Produits inconnus')
+  expect(getText(findDrawer())).toContain('Produits inconnus')
+  // The button follows the new problem
+  expect(findButton('Envoyer en caisse')).toBeUndefined()
+  expect(findHandledButton().exists()).toBe(true)
   expect(toast.add).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({
       severity: 'warn',
-      summary: 'Caisse injoignable',
+      summary: 'Produits inconnus',
     }),
   )
 })
 
 it('disables the button during a sale', async () => {
-  api.get.mockResolvedValue({ data: [ORDER] })
+  api.get.mockResolvedValue({ data: [UNREACHABLE] })
   let endSale = () => {}
   api.post.mockReturnValue(new Promise<void>((resolve) => (endSale = resolve)))
   const wrapper = await mountApp()
@@ -291,7 +304,7 @@ it('disables the button during a sale', async () => {
 
 it('tells the user when a sale fails', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  api.get.mockResolvedValue({ data: [ORDER] })
+  api.get.mockResolvedValue({ data: [UNREACHABLE] })
   api.post.mockRejectedValue(new Error('Network Error'))
   const wrapper = await mountApp()
   await wrapper.get('main li').trigger('click')
@@ -308,7 +321,9 @@ it('tells the user when a sale fails', async () => {
 
 it('does not say that an order is sold when the list cannot be loaded', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  api.get.mockResolvedValueOnce({ data: [ORDER] }).mockRejectedValueOnce(new Error('Network Error'))
+  api.get
+    .mockResolvedValueOnce({ data: [UNREACHABLE] })
+    .mockRejectedValueOnce(new Error('Network Error'))
   const wrapper = await mountApp()
   await wrapper.get('main li').trigger('click')
 
@@ -321,4 +336,61 @@ it('does not say that an order is sold when the list cannot be loaded', async ()
       detail: 'Le chargement des commandes a échoué',
     }),
   )
+})
+
+const buttons: [OrderFailure, string, string][] = [
+  ['pos_unavailable', 'Envoyer en caisse', 'Marquer comme traitée'],
+  ['online_shop_unavailable', 'Envoyer en caisse', 'Marquer comme traitée'],
+  ['unknown_products', 'Marquer comme traitée', 'Envoyer en caisse'],
+  ['wrong_total', 'Marquer comme traitée', 'Envoyer en caisse'],
+  ['order_not_found', 'Marquer comme traitée', 'Envoyer en caisse'],
+  ['unexpected_error', 'Marquer comme traitée', 'Envoyer en caisse'],
+]
+
+it.each(buttons)('shows the right button for %s', async (failure, label, otherLabel) => {
+  api.get.mockResolvedValue({ data: [{ ...ORDER, failure }] })
+  const wrapper = await mountApp()
+
+  await wrapper.get('main li').trigger('click')
+
+  expect(findButton(label)).toBeDefined()
+  expect(findButton(otherLabel)).toBeUndefined()
+})
+
+it('marks an order as handled', async () => {
+  api.get.mockResolvedValueOnce({ data: [ORDER] }).mockResolvedValueOnce({ data: [] })
+  const wrapper = await mountApp()
+  await wrapper.get('main li').trigger('click')
+
+  await findHandledButton().trigger('click')
+  await flushPromises()
+
+  expect(api.patch).toHaveBeenCalledExactlyOnceWith(`/orders/${ORDER.id}`, { handled: true })
+  expect(api.post).not.toHaveBeenCalled()
+  expect(wrapper.findAll('main li')).toHaveLength(0)
+  await vi.waitFor(() => expect(findDrawer().exists()).toBe(false))
+  expect(toast.add).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ severity: 'success', summary: 'Commande traitée' }),
+  )
+})
+
+it('tells the user when an order cannot be marked as handled', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  api.get.mockResolvedValue({ data: [ORDER] })
+  api.patch.mockRejectedValue(new Error('Network Error'))
+  const wrapper = await mountApp()
+  await wrapper.get('main li').trigger('click')
+  const button = findHandledButton()
+
+  await button.trigger('click')
+  await flushPromises()
+
+  expect(toast.add).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      severity: 'error',
+      detail: "La commande n'a pas été marquée comme traitée",
+    }),
+  )
+  expect(wrapper.findAll('main li')).toHaveLength(1)
+  expect(button.attributes('disabled')).toBeUndefined()
 })

@@ -1,0 +1,31 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+
+/* All the colors of the app. "static": kept even when only the OpenVue theme uses them */
+@theme static {
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+
+  --color-page: #fbf9f5; /* page background, active tab */
+  --color-surface: #fff; /* cards, menus, drawer */
+  --color-text: #1b1840; /* main text */
+  --color-text-soft: #3d3a5c; /* text of a problem */
+  --color-muted: #77748c; /* date, details */
+  --color-menu-text: #6b6880; /* inactive tab */
+  --color-accent: #7c3aed; /* logo, active tab on phones */
+  --color-button: #ede9fe; /* buttons, count in the menu */
+  --color-button-hover: #ddd6fe; /* hovered button */
+  --color-button-text: #6d28d9; /* text of the buttons and of the count */
+  --color-success: #22c55e; /* toast of a success */
+  --color-warning: #f5a524; /* order to send again, toast of a warning */
+  --color-error: #ef4444; /* problem to fix first, toast of an error */
+  --color-border: #efedf3; /* lines of the drawer */
+  --color-border-total: #d9d6e3; /* line of the total */
+  --color-border-menu: #ece6da; /* line of the left menu */
+  --color-border-nav: #e9e6ee; /* line of the bottom menu */
+}
+
+@layer base {
+  body {
+    @apply bg-page text-text text-sm antialiased;
+  }
+}

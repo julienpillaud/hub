@@ -1,6 +1,6 @@
 from cleanstack import EntityId
 from cleanstack.mongo import AsyncMongoRepository, MongoDocument
-from pymongo import ASCENDING
+from pymongo import ASCENDING, DESCENDING
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.database import AsyncDatabase
 
@@ -29,10 +29,14 @@ class OrderRepository(OrderRepositoryProtocol):
         if status:
             query = {"status": status}
 
-        # Oldest order first
+        # Oldest order first, but last handled first
+        sort = [("_id", ASCENDING)]
+        if status == OrderStatus.HANDLED:
+            sort = [("handled_at", DESCENDING)]
+
         cursor = self.repository.collection.find(
             filter=query,
-            sort=[("_id", ASCENDING)],
+            sort=sort,
             session=self.repository.session,
         )
         items = await cursor.to_list()

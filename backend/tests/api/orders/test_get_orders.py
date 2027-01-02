@@ -57,9 +57,15 @@ def test_get_orders_to_send(factory: Factory, client: TestClient) -> None:
 
 
 def test_get_orders_handled(factory: Factory, client: TestClient) -> None:
-    order = factory.orders.create_one(
+    orders_count = 2
+    order_1 = factory.orders.create_one(
         status=OrderStatus.HANDLED,
         failure=OrderFailure.UNKNOWN_PRODUCTS,
+        handled_at=datetime.datetime(2027, 1, 2, tzinfo=datetime.UTC),
+    )
+    order_2 = factory.orders.create_one(
+        status=OrderStatus.HANDLED,
+        failure=OrderFailure.WRONG_TOTAL,
         handled_at=datetime.datetime(2027, 1, 1, tzinfo=datetime.UTC),
     )
     factory.orders.create_one(status=OrderStatus.TO_SEND)
@@ -69,8 +75,10 @@ def test_get_orders_handled(factory: Factory, client: TestClient) -> None:
 
     assert response.status_code == status.HTTP_200_OK
     result = response.json()
-    assert len(result) == 1
-    assert result[0]["id"] == str(order.id)
+    assert len(result) == orders_count
+    # Last handled first
+    assert result[0]["id"] == str(order_1.id)
     assert result[0]["status"] == "handled"
     assert result[0]["failure"] == "unknown_products"
-    assert result[0]["handled_at"] == "2027-01-01T00:00:00Z"
+    assert result[0]["handled_at"] == "2027-01-02T00:00:00Z"
+    assert result[1]["id"] == str(order_2.id)

@@ -8,3 +8,8 @@ backend/**/__pycache__/
 backend/**/*.py[oc]
 backend/.pytest_cache/
 backend/.ruff_cache/
+
+# Frontend
+frontend/dist/
+frontend/node_modules/
+frontend/.eslintcache

@@ -11,3 +11,4 @@ class SaleLine(BaseModel):
 
 class Sale(BaseModel):
     lines: list[SaleLine]
+    shipping_amount: DecimalType

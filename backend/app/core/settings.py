@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     environment: AppEnvironment
     api_prefix: str = "/api"
 
+    http_client_timeout: int = 10
+
     mongo_user: str
     mongo_password: str
     mongo_host: str
@@ -47,6 +49,8 @@ class Settings(BaseSettings):
     pos_mode: PosMode = PosMode.LIVE
     online_shop_mode: OnlineShopMode = OnlineShopMode.LIVE
 
+    wizishop_username: str
+    wizishop_password: str
     # Empty: a message without secret would be accepted
     wizishop_webhook_secret: Annotated[str, Field(min_length=1)]
 

@@ -34,3 +34,6 @@ class OrderRepository(OrderRepositoryProtocol):
 
     async def update(self, entity: Order, /) -> None:
         await self.repository.update(entity)
+
+    async def remove(self, entity: Order, /) -> None:
+        await self.repository.remove(entity)

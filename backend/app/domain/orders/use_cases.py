@@ -44,6 +44,11 @@ async def sell_order(context: ContextProtocol, /, order: Order) -> None:
     if not online_order:
         raise NotFoundError(f"Order '{order.external_id}' not found")
 
+    # Ignore an order without any product of the hub (meals)
+    if not online_order.has_hub_product():
+        await context.order_repository.remove(order)
+        return
+
     # The sale must match what the customer paid (discount...)
     if not online_order.has_correct_total():
         raise UnprocessableContentError(

@@ -1,3 +1,5 @@
+import uuid
+
 from cleanstack.mongo import MongoDocument
 from fastapi import status
 from fastapi.testclient import TestClient
@@ -9,6 +11,10 @@ HEADERS = {"Wizishop-Webhook-Secret": "webhook-secret"}
 NOT_PAID = 0
 PAID = 20
 
+ONLINE_ID_1 = uuid.uuid7().hex
+ONLINE_ID_2 = uuid.uuid7().hex
+MEAL_ID = "menubagelemporter"
+
 
 def test_create_order(
     factory: Factory,
@@ -16,10 +22,10 @@ def test_create_order(
     database: Database[MongoDocument],
 ) -> None:
     lines_count = 2
-    product_1 = factory.products.create_one(online_id="online-1")
-    product_2 = factory.products.create_one(online_id="online-2")
+    product_1 = factory.products.create_one(online_id=ONLINE_ID_1)
+    product_2 = factory.products.create_one(online_id=ONLINE_ID_2)
     online_order = factory.online_orders.create_one(
-        online_product_ids=["online-1", "online-2"],
+        online_product_ids=[ONLINE_ID_1, ONLINE_ID_2],
     )
     webhook = factory.webhooks.create_one(
         external_id=online_order.external_id,
@@ -45,6 +51,7 @@ def test_create_order(
     assert sale["lines"][1]["pos_product_id"] == product_2.pos_id
     assert sale["lines"][1]["quantity"] == online_order.lines[1].quantity
     assert sale["lines"][1]["price"] == float(online_order.lines[1].price)
+    assert sale["shipping_amount"] == float(online_order.shipping_amount)
 
 
 def test_create_order_twice(
@@ -52,8 +59,8 @@ def test_create_order_twice(
     client: TestClient,
     database: Database[MongoDocument],
 ) -> None:
-    factory.products.create_one(online_id="online-1")
-    online_order = factory.online_orders.create_one(online_product_ids=["online-1"])
+    factory.products.create_one(online_id=ONLINE_ID_1)
+    online_order = factory.online_orders.create_one(online_product_ids=[ONLINE_ID_1])
     webhook = factory.webhooks.create_one(
         external_id=online_order.external_id,
         order_number=online_order.order_number,
@@ -74,8 +81,8 @@ def test_create_order_not_paid(
     client: TestClient,
     database: Database[MongoDocument],
 ) -> None:
-    factory.products.create_one(online_id="online-1")
-    online_order = factory.online_orders.create_one(online_product_ids=["online-1"])
+    factory.products.create_one(online_id=ONLINE_ID_1)
+    online_order = factory.online_orders.create_one(online_product_ids=[ONLINE_ID_1])
     webhook = factory.webhooks.create_one(
         external_id=online_order.external_id,
         order_number=online_order.order_number,
@@ -94,9 +101,53 @@ def test_create_order_unknown_product(
     client: TestClient,
     database: Database[MongoDocument],
 ) -> None:
-    factory.products.create_one(online_id="online-1")
+    factory.products.create_one(online_id=ONLINE_ID_1)
     online_order = factory.online_orders.create_one(
-        online_product_ids=["online-1", "unknown"],
+        online_product_ids=[ONLINE_ID_1, ONLINE_ID_2],
+    )
+    webhook = factory.webhooks.create_one(
+        external_id=online_order.external_id,
+        order_number=online_order.order_number,
+        status_code=PAID,
+    )
+
+    response = client.post("/api/orders", headers=HEADERS, json=webhook)
+
+    assert response.status_code == status.HTTP_204_NO_CONTENT
+    order = database["orders"].find_one({"external_id": online_order.external_id})
+    assert order
+    assert order["sold"] is False
+    # No partial sale
+    assert database["pos_sales"].count_documents({}) == 0
+
+
+def test_create_order_meal(
+    factory: Factory,
+    client: TestClient,
+    database: Database[MongoDocument],
+) -> None:
+    online_order = factory.online_orders.create_one(online_product_ids=[MEAL_ID])
+    webhook = factory.webhooks.create_one(
+        external_id=online_order.external_id,
+        order_number=online_order.order_number,
+        status_code=PAID,
+    )
+
+    response = client.post("/api/orders", headers=HEADERS, json=webhook)
+
+    assert response.status_code == status.HTTP_204_NO_CONTENT
+    assert database["orders"].count_documents({}) == 0
+    assert database["pos_sales"].count_documents({}) == 0
+
+
+def test_create_order_meal_and_hub_product(
+    factory: Factory,
+    client: TestClient,
+    database: Database[MongoDocument],
+) -> None:
+    factory.products.create_one(online_id=ONLINE_ID_1)
+    online_order = factory.online_orders.create_one(
+        online_product_ids=[ONLINE_ID_1, MEAL_ID],
     )
     webhook = factory.webhooks.create_one(
         external_id=online_order.external_id,
@@ -119,7 +170,7 @@ def test_create_order_still_to_sell(
     client: TestClient,
     database: Database[MongoDocument],
 ) -> None:
-    online_order = factory.online_orders.create_one(online_product_ids=["online-1"])
+    online_order = factory.online_orders.create_one(online_product_ids=[ONLINE_ID_1])
     webhook = factory.webhooks.create_one(
         external_id=online_order.external_id,
         order_number=online_order.order_number,
@@ -127,7 +178,7 @@ def test_create_order_still_to_sell(
     )
     client.post("/api/orders", headers=HEADERS, json=webhook)
     # The missing product is added, then the message comes again
-    factory.products.create_one(online_id="online-1")
+    factory.products.create_one(online_id=ONLINE_ID_1)
 
     response = client.post("/api/orders", headers=HEADERS, json=webhook)
 
@@ -165,9 +216,9 @@ def test_create_order_wrong_total(
     client: TestClient,
     database: Database[MongoDocument],
 ) -> None:
-    factory.products.create_one(online_id="online-1")
+    factory.products.create_one(online_id=ONLINE_ID_1)
     online_order = factory.online_orders.create_one(
-        online_product_ids=["online-1"],
+        online_product_ids=[ONLINE_ID_1],
         total_amount=0,
     )
     webhook = factory.webhooks.create_one(

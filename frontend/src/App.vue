@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Toast from 'openvue/toast'
 import { RouterView } from 'vue-router'
 
 import AppNav from '@/components/AppNav.vue'
@@ -11,4 +12,6 @@ import AppNav from '@/components/AppNav.vue'
       <RouterView />
     </div>
   </main>
+  <!-- 25rem wide by default: never wider than the screen minus its 20px offset on each side -->
+  <Toast class="max-w-[calc(100vw-2.5rem)]" />
 </template>

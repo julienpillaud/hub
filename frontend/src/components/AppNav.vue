@@ -2,7 +2,10 @@
 import { Inbox } from '@lucide/vue'
 import { RouterLink, useRoute } from 'vue-router'
 
+import { useOrders } from '@/composables/useOrders'
+
 const route = useRoute()
+const { orders } = useOrders()
 
 const links = [{ name: 'orders', label: 'Commandes', icon: Inbox }]
 </script>
@@ -25,6 +28,12 @@ const links = [{ name: 'orders', label: 'Commandes', icon: Inbox }]
         :class="route.name === link.name ? 'bg-page text-text' : 'text-menu-text'"
       >
         {{ link.label }}
+        <span
+          v-if="link.name === 'orders' && orders.length > 0"
+          class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-button px-1.5 text-xs/none font-semibold text-button-text"
+        >
+          {{ orders.length }}
+        </span>
       </RouterLink>
     </nav>
   </aside>

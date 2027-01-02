@@ -1,5 +1,9 @@
 from app.domain.context import ContextProtocol
-from app.domain.exceptions import DomainError, NotFoundError
+from app.domain.exceptions import (
+    DomainError,
+    NotFoundError,
+    UnprocessableContentError,
+)
 from app.domain.logger import logger
 from app.domain.orders.entities import Order
 from app.domain.sales.use_cases import create_sale
@@ -34,6 +38,12 @@ async def sell_order(context: ContextProtocol, /, order: Order) -> None:
     online_order = await online_shop_manager.get_order(order.external_id)
     if not online_order:
         raise NotFoundError(f"Order '{order.external_id}' not found")
+
+    # The sale must match what the customer paid (discount...)
+    if not online_order.has_correct_total():
+        raise UnprocessableContentError(
+            f"Order '{order.external_id}' has a wrong total"
+        )
 
     await create_sale(context, online_order=online_order)
 

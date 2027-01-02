@@ -16,6 +16,15 @@ class OnlineOrder(BaseModel):
     external_id: int
     order_number: str
     lines: list[OnlineOrderLine]
+    shipping_amount: DecimalType
+    total_amount: DecimalType  # Paid by the customer
+
+    def has_correct_total(self) -> bool:
+        amount = self.shipping_amount
+        for line in self.lines:
+            amount += line.quantity * line.price
+
+        return amount == self.total_amount
 
 
 class Order(BaseEntity):

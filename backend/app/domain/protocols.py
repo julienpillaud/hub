@@ -1,12 +1,13 @@
 from typing import BinaryIO, Protocol
 
 from app.domain.deliveries.entities import Invoice
+from app.domain.exceptions import ServiceUnavailableError
 from app.domain.orders.entities import OnlineOrder
 from app.domain.products.entities import StockEntry
 from app.domain.sales.entities import Sale
 
 
-class POSError(Exception):
+class POSError(ServiceUnavailableError):
     pass
 
 
@@ -16,7 +17,7 @@ class POSManagerProtocol(Protocol):
     async def create_sale(self, sale: Sale) -> None: ...
 
 
-class OnlineShopError(Exception):
+class OnlineShopError(ServiceUnavailableError):
     pass
 
 

@@ -5,11 +5,10 @@ from app.domain.deliveries.entities import Delivery, SupplierCatalog
 from app.domain.exceptions import (
     ConflictError,
     NotFoundError,
-    ServiceUnavailableError,
     UnprocessableContentError,
 )
 from app.domain.products.entities import StockEntry
-from app.domain.protocols import InvoiceReaderError, POSError
+from app.domain.protocols import InvoiceReaderError
 
 
 async def get_deliveries(context: ContextProtocol, /, waiting: bool) -> list[Delivery]:
@@ -62,10 +61,7 @@ async def create_delivery(context: ContextProtocol, /, document: BinaryIO) -> De
         return delivery
 
     # Add the stock of the whole delivery in one operation
-    try:
-        manager = await context.get_pos_manager()
-        await manager.add_stock(reason=f"Livraison {delivery.number}", entries=entries)
-    except POSError as error:
-        raise ServiceUnavailableError(f"Failed to add the stock: {error}") from error
+    manager = await context.get_pos_manager()
+    await manager.add_stock(reason=f"Livraison {delivery.number}", entries=entries)
 
     return delivery

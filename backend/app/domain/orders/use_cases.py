@@ -1,6 +1,9 @@
 from collections.abc import Sequence
 
+from cleanstack import EntityId
+
 from app.domain.context import ContextProtocol
+from app.domain.exceptions import NotFoundError
 from app.domain.logger import logger
 from app.domain.orders.entities import Order, OrderFailure
 from app.domain.protocols import OnlineShopError, POSError
@@ -24,20 +27,28 @@ async def create_order(
 
     order = await context.order_repository.get_by_external_id(external_id)
 
-    # Ignore an order already sold: its sale would be created twice
-    if order and order.sold:
-        return
-
     # Save a new order first: it is still to sell if something goes wrong
     if not order:
         order = Order.create(external_id=external_id, order_number=order_number)
         await context.order_repository.save(order)
 
-    await sell_order(context, order=order)
+    await sell_order(context, order_id=order.id)
 
 
-async def sell_order(context: ContextProtocol, /, order: Order) -> None:
-    # Read the order: the message does not contain its products
+async def sell_order(  # noqa: PLR0911
+    context: ContextProtocol,
+    /,
+    order_id: EntityId,
+) -> None:
+    order = await context.order_repository.get_by_id(order_id)
+    if not order:
+        raise NotFoundError(f"Order '{order_id}' not found")
+
+    # Ignore an order already sold: its sale would be created twice
+    if order.sold:
+        return
+
+    # Read the online order: the message does not contain its products
     try:
         online_shop_manager = await context.get_online_shop_manager()
         online_order = await online_shop_manager.get_order(order.external_id)

@@ -1,10 +1,14 @@
 from typing import Protocol
 
+from cleanstack import EntityId
+
 from app.domain.orders.entities import Order
 
 
 class OrderRepositoryProtocol(Protocol):
     async def get_all(self, sold: bool | None) -> list[Order]: ...
+
+    async def get_by_id(self, entity_id: EntityId, /) -> Order | None: ...
 
     async def get_by_external_id(self, external_id: int, /) -> Order | None: ...
 

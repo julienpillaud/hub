@@ -51,6 +51,7 @@ def test_create_order(
     assert sale["lines"][1]["pos_product_id"] == product_2.pos_id
     assert sale["lines"][1]["quantity"] == online_order.lines[1].quantity
     assert sale["lines"][1]["price"] == float(online_order.lines[1].price)
+    assert sale["shipping_amount"] == float(online_order.shipping_amount)
 
 
 def test_create_order_twice(

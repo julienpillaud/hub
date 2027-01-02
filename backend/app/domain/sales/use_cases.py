@@ -22,6 +22,6 @@ async def create_sale(context: ContextProtocol, /, online_order: OnlineOrder) ->
         )
         lines.append(line)
 
-    sale = Sale(lines=lines)
+    sale = Sale(lines=lines, shipping_amount=online_order.shipping_amount)
     pos_manager = await context.get_pos_manager()
     await pos_manager.create_sale(sale)

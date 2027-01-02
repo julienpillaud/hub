@@ -1,11 +1,9 @@
+from collections.abc import Sequence
+
 from app.domain.context import ContextProtocol
-from app.domain.exceptions import (
-    DomainError,
-    NotFoundError,
-    UnprocessableContentError,
-)
 from app.domain.logger import logger
-from app.domain.orders.entities import Order
+from app.domain.orders.entities import Order, OrderFailure
+from app.domain.protocols import OnlineShopError, POSError
 from app.domain.sales.use_cases import create_sale
 
 
@@ -31,20 +29,25 @@ async def create_order(
         order = Order.create(external_id=external_id, order_number=order_number)
         await context.order_repository.save(order)
 
-    try:
-        await sell_order(context, order=order)
-    except DomainError as error:
-        logger.error(f"Order {order_number} still to sell: {error}")
-        # Keep what was read from the online shop
-        await context.order_repository.update(order)
+    await sell_order(context, order=order)
 
 
 async def sell_order(context: ContextProtocol, /, order: Order) -> None:
     # Read the order: the message does not contain its products
-    online_shop_manager = await context.get_online_shop_manager()
-    online_order = await online_shop_manager.get_order(order.external_id)
+    try:
+        online_shop_manager = await context.get_online_shop_manager()
+        online_order = await online_shop_manager.get_order(order.external_id)
+    except OnlineShopError:
+        await save_failure(
+            context,
+            order=order,
+            failure=OrderFailure.ONLINE_SHOP_UNAVAILABLE,
+        )
+        return
+
     if not online_order:
-        raise NotFoundError(f"Order '{order.external_id}' not found")
+        await save_failure(context, order=order, failure=OrderFailure.ORDER_NOT_FOUND)
+        return
 
     # Ignore an order without any product of the hub (meals)
     if not online_order.has_hub_product():
@@ -55,11 +58,44 @@ async def sell_order(context: ContextProtocol, /, order: Order) -> None:
 
     # The sale must match what the customer paid (discount...)
     if not online_order.has_correct_total():
-        raise UnprocessableContentError(
-            f"Order '{order.external_id}' has a wrong total"
-        )
+        await save_failure(context, order=order, failure=OrderFailure.WRONG_TOTAL)
+        return
 
-    await create_sale(context, online_order=online_order)
+    # No partial sale: every product must be known
+    unknown_products = []
+    for line in online_order.lines:
+        product = await context.product_repository.get_by_online_id(
+            line.online_product_id
+        )
+        if not product:
+            unknown_products.append(line.online_product_id)
+
+    if unknown_products:
+        await save_failure(
+            context,
+            order=order,
+            failure=OrderFailure.UNKNOWN_PRODUCTS,
+            unknown_products=unknown_products,
+        )
+        return
+
+    try:
+        await create_sale(context, online_order=online_order)
+    except POSError:
+        await save_failure(context, order=order, failure=OrderFailure.POS_UNAVAILABLE)
+        return
 
     order.mark_as_sold()
+    await context.order_repository.update(order)
+
+
+async def save_failure(
+    context: ContextProtocol,
+    /,
+    order: Order,
+    failure: OrderFailure,
+    unknown_products: Sequence[str] = (),
+) -> None:
+    logger.error(f"Order {order.order_number} still to sell: {failure}")
+    order.mark_as_failed(failure=failure, unknown_products=unknown_products)
     await context.order_repository.update(order)

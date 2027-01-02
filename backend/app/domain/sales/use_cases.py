@@ -10,8 +10,6 @@ async def create_sale(context: ContextProtocol, /, online_order: OnlineOrder) ->
         product = await context.product_repository.get_by_online_id(
             order_line.online_product_id
         )
-        # Unknown product: no partial sale,
-        # create_order keeps the order to sell it later
         if not product:
             raise NotFoundError(f"Product '{order_line.online_product_id}' not found")
 

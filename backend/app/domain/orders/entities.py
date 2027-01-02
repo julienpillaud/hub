@@ -1,5 +1,7 @@
 import datetime
 import uuid
+from collections.abc import Sequence
+from enum import StrEnum
 
 from cleanstack import BaseEntity
 from pydantic import BaseModel, PositiveInt
@@ -41,12 +43,22 @@ class OnlineOrder(BaseModel):
         return amount == self.total_amount
 
 
+class OrderFailure(StrEnum):
+    ONLINE_SHOP_UNAVAILABLE = "online_shop_unavailable"
+    ORDER_NOT_FOUND = "order_not_found"
+    WRONG_TOTAL = "wrong_total"
+    UNKNOWN_PRODUCTS = "unknown_products"
+    POS_UNAVAILABLE = "pos_unavailable"
+
+
 class Order(BaseEntity):
     external_id: int
     order_number: str
     sold: bool  # False: still to sell in the POS
     received_at: DateTime
     online_order: OnlineOrder | None  # None: not read from the online shop yet
+    failure: OrderFailure | None  # Why the order is still to sell
+    unknown_products: list[str]  # Online ids of the products missing in the hub
 
     @classmethod
     def create(cls, external_id: int, order_number: str) -> Order:
@@ -57,10 +69,22 @@ class Order(BaseEntity):
             sold=False,
             received_at=datetime.datetime.now(datetime.UTC),
             online_order=None,
+            failure=None,
+            unknown_products=[],
         )
 
     def attach_online_order(self, online_order: OnlineOrder) -> None:
         self.online_order = online_order
 
+    def mark_as_failed(
+        self,
+        failure: OrderFailure,
+        unknown_products: Sequence[str] = (),
+    ) -> None:
+        self.failure = failure
+        self.unknown_products = list(unknown_products)
+
     def mark_as_sold(self) -> None:
         self.sold = True
+        self.failure = None
+        self.unknown_products = []

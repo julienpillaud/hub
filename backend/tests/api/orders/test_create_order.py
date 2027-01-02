@@ -13,6 +13,7 @@ PAID = 20
 
 ONLINE_ID_1 = uuid.uuid7().hex
 ONLINE_ID_2 = uuid.uuid7().hex
+ONLINE_ID_3 = uuid.uuid7().hex
 MEAL_ID = "menubagelemporter"
 
 
@@ -40,6 +41,8 @@ def test_create_order(
     assert order
     assert order["order_number"] == online_order.order_number
     assert order["sold"] is True
+    assert order["failure"] is None
+    assert order["unknown_products"] == []
     assert order["received_at"]
 
     assert len(order["online_order"]["lines"]) == lines_count
@@ -102,14 +105,14 @@ def test_create_order_not_paid(
     assert database["pos_sales"].count_documents({}) == 0
 
 
-def test_create_order_unknown_product(
+def test_create_order_unknown_products(
     factory: Factory,
     client: TestClient,
     database: Database[MongoDocument],
 ) -> None:
-    factory.products.create_one(online_id=ONLINE_ID_1)
+    factory.products.create_one(online_id=ONLINE_ID_3)
     online_order = factory.online_orders.create_one(
-        online_product_ids=[ONLINE_ID_1, ONLINE_ID_2],
+        online_product_ids=[ONLINE_ID_1, ONLINE_ID_2, ONLINE_ID_3],
     )
     webhook = factory.webhooks.create_one(
         external_id=online_order.external_id,
@@ -123,6 +126,8 @@ def test_create_order_unknown_product(
     order = database["orders"].find_one({"external_id": online_order.external_id})
     assert order
     assert order["sold"] is False
+    assert order["failure"] == "unknown_products"
+    assert order["unknown_products"] == [ONLINE_ID_1, ONLINE_ID_2]
     assert order["online_order"]["lines"][0]["name"] == online_order.lines[0].name
     assert order["online_order"]["lines"][1]["name"] == online_order.lines[1].name
     # No partial sale
@@ -195,6 +200,8 @@ def test_create_order_still_to_sell(
     order = database["orders"].find_one({"external_id": online_order.external_id})
     assert order
     assert order["sold"] is True
+    assert order["failure"] is None
+    assert order["unknown_products"] == []
     assert database["pos_sales"].count_documents({}) == 1
 
 
@@ -216,6 +223,7 @@ def test_create_order_not_found(
     assert order
     assert order["order_number"] == "007200"
     assert order["sold"] is False
+    assert order["failure"] == "order_not_found"
     assert order["online_order"] is None
     assert database["pos_sales"].count_documents({}) == 0
 
@@ -242,6 +250,7 @@ def test_create_order_wrong_total(
     order = database["orders"].find_one({"external_id": online_order.external_id})
     assert order
     assert order["sold"] is False
+    assert order["failure"] == "wrong_total"
     assert database["pos_sales"].count_documents({}) == 0
 
 

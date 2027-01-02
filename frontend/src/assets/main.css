@@ -10,7 +10,7 @@
   --color-text: #1b1840; /* main text */
   --color-text-soft: #3d3a5c; /* text of a problem */
   --color-muted: #77748c; /* date, details */
-  --color-menu-text: #6b6880; /* inactive tab, close icon */
+  --color-menu-text: #6b6880; /* inactive tab */
   --color-accent: #7c3aed; /* logo, active tab on phones */
   --color-button: #ede9fe; /* buttons, count in the menu */
   --color-button-hover: #ddd6fe; /* hovered button */
@@ -23,19 +23,10 @@
   --color-border-total: #d9d6e3; /* line of the total */
   --color-border-menu: #ece6da; /* line of the left menu */
   --color-border-nav: #e9e6ee; /* line of the bottom menu */
-  --color-hover: #f4f2f7; /* hovered close icon */
-
-  --shadow-card:
-    0 1px 2px color-mix(in srgb, var(--color-text) 5%, transparent),
-    0 6px 20px color-mix(in srgb, var(--color-text) 4%, transparent);
 }
 
 @layer base {
   body {
     @apply bg-page text-text text-sm antialiased;
-  }
-
-  :focus-visible {
-    @apply outline-2 outline-offset-2 outline-accent;
   }
 }

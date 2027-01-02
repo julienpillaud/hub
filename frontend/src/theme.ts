@@ -6,38 +6,30 @@ export default definePreset(Aura, {
   semantic: {
     colorScheme: {
       light: {
+        // Buttons and badges
         primary: {
-          color: 'var(--color-accent)',
+          color: 'var(--color-button)',
+          contrastColor: 'var(--color-button-text)',
+          hoverColor: 'var(--color-button-hover)',
+          activeColor: 'var(--color-button-hover)',
         },
-        text: {
-          color: 'var(--color-text)',
-          mutedColor: 'var(--color-muted)',
-        },
-        content: {
-          background: 'var(--color-surface)',
-          borderColor: 'var(--color-border)',
-        },
+        text: { color: 'var(--color-text)' },
       },
     },
   },
   components: {
     button: {
       colorScheme: {
-        light: {
-          root: {
-            primary: {
-              background: 'var(--color-button)',
-              hoverBackground: 'var(--color-button-hover)',
-              activeBackground: 'var(--color-button-hover)',
-              borderColor: 'transparent',
-              hoverBorderColor: 'transparent',
-              activeBorderColor: 'transparent',
-              color: 'var(--color-button-text)',
-              hoverColor: 'var(--color-button-text)',
-              activeColor: 'var(--color-button-text)',
-            },
-          },
-        },
+        // Otherwise the same pale color as the button
+        light: { root: { primary: { focusRing: { color: 'var(--color-accent)' } } } },
+      },
+    },
+    drawer: {
+      root: { background: 'var(--color-surface)' },
+    },
+    tag: {
+      colorScheme: {
+        light: { warn: { background: 'var(--color-tag)', color: 'var(--color-tag-text)' } },
       },
     },
   },

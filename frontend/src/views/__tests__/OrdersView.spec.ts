@@ -1,4 +1,4 @@
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { DOMWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import OpenVue from 'openvue/config'
 import ToastService from 'openvue/toastservice'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -27,7 +27,14 @@ async function mountApp() {
   const { default: router } = await import('@/router')
   await router.push('/orders')
 
-  const wrapper = mount(App, { global: { plugins: [router, OpenVue, ToastService] } })
+  const wrapper = mount(App, {
+    attachTo: document.body,
+    global: {
+      plugins: [router, OpenVue, ToastService],
+      // The real one: the drawer listens to Escape once its animation starts
+      stubs: { transition: false },
+    },
+  })
   await flushPromises()
   return wrapper
 }
@@ -35,6 +42,13 @@ async function mountApp() {
 // Intl puts non-breaking spaces in the amounts
 function getText(element: { text: () => string }) {
   return element.text().replace(/\s+/g, ' ')
+}
+
+// The drawer is moved to the end of the body, outside the app
+const body = new DOMWrapper(document.body)
+
+function findDrawer() {
+  return body.find('[role="dialog"]')
 }
 // =============================================================================
 // Tests
@@ -121,4 +135,84 @@ it('tells the user when the orders cannot be loaded', async () => {
     }),
   )
   expect(wrapper.get('main').text()).not.toContain('Aucune commande à vendre')
+})
+
+it('opens the details of an order', async () => {
+  const onlineOrder = ORDER.online_order!
+  const knownLine = {
+    online_product_id: '019b7e2c5a107c3e9f412d6b8a0c1e04',
+    name: 'Chimay Bleue 33cL',
+    quantity: 2,
+    price: 2.35,
+  }
+  const order: Order = {
+    ...ORDER,
+    online_order: {
+      ...onlineOrder,
+      lines: [...onlineOrder.lines, knownLine],
+      total_amount: 29.14,
+    },
+  }
+  api.get.mockResolvedValue({ data: [order] })
+  const wrapper = await mountApp()
+  expect(findDrawer().exists()).toBe(false)
+
+  await wrapper.get('main li').trigger('click')
+
+  const drawer = findDrawer()
+  expect(getText(drawer.get('h2'))).toBe('Commande 007200')
+  expect(getText(drawer)).toContain('2 janvier à 10h43')
+  expect(getText(drawer)).toContain('Produits inconnus')
+  const lines = drawer.findAll('li')
+  expect(lines).toHaveLength(3)
+  expect(getText(lines[0]!)).toContain('Orval 33cL')
+  expect(getText(lines[0]!)).toContain('Inconnu')
+  expect(getText(lines[0]!)).toContain('6 × 3,24 €')
+  expect(getText(lines[0]!)).toContain('19,44 €')
+  expect(getText(lines[1]!)).toContain('Chimay Bleue 33cL')
+  expect(getText(lines[1]!)).not.toContain('Inconnu')
+  expect(getText(lines[1]!)).toContain('4,70 €')
+  expect(getText(lines[2]!)).toContain("Frais d'envoi")
+  expect(getText(lines[2]!)).toContain('5,00 €')
+  expect(getText(drawer)).toContain('Total payé')
+  expect(getText(drawer)).toContain('29,14 €')
+})
+
+it('opens an order without details when the online shop could not be read', async () => {
+  const order: Order = { ...ORDER, failure: 'online_shop_unavailable', online_order: null }
+  api.get.mockResolvedValue({ data: [order] })
+  const wrapper = await mountApp()
+
+  await wrapper.get('main li').trigger('click')
+
+  const drawer = findDrawer()
+  expect(getText(drawer)).toContain('Commande 007200')
+  expect(getText(drawer)).toContain('Boutique injoignable')
+  expect(getText(drawer)).not.toContain('Total payé')
+})
+
+it('opens an order with the keyboard', async () => {
+  api.get.mockResolvedValue({ data: [ORDER] })
+  const wrapper = await mountApp()
+
+  await wrapper.get('main li').trigger('keydown', { key: 'Enter' })
+
+  expect(findDrawer().exists()).toBe(true)
+})
+
+const closings: [string, () => Promise<void>][] = [
+  ['the cross', () => body.get('.p-drawer-close-button').trigger('click')],
+  ['a click outside', () => body.get('.p-drawer-mask').trigger('mousedown')],
+  ['Escape', () => body.trigger('keydown', { code: 'Escape' })],
+]
+
+it.each(closings)('closes the drawer with %s', async (_, close) => {
+  api.get.mockResolvedValue({ data: [ORDER] })
+  const wrapper = await mountApp()
+  await wrapper.get('main li').trigger('click')
+  expect(findDrawer().exists()).toBe(true)
+
+  await close()
+
+  await vi.waitFor(() => expect(findDrawer().exists()).toBe(false))
 })

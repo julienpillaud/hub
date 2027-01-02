@@ -1,5 +1,6 @@
 import datetime
 import uuid
+from decimal import Decimal
 from typing import Any
 
 from cleanstack.factories.mongo.synchronous import BaseMongoFactory
@@ -13,10 +14,11 @@ from tests.factories.fake import faker
 
 def generate_online_order(**kwargs: Any) -> OnlineOrder:  # noqa: ANN401
     shipping_amount = faker.pydecimal(right_digits=2, positive=True, max_value=20)
+    discount_amount = kwargs.get("discount_amount", Decimal(0))
 
     # One line for each online product id
     lines = []
-    total_amount = shipping_amount
+    total_amount = shipping_amount - discount_amount
     for online_product_id in kwargs.get("online_product_ids", [faker.hexify("^" * 32)]):
         line = OnlineOrderLine(
             online_product_id=online_product_id,
@@ -32,6 +34,7 @@ def generate_online_order(**kwargs: Any) -> OnlineOrder:  # noqa: ANN401
         order_number=kwargs.get("order_number", faker.numerify("00####")),
         lines=lines,
         shipping_amount=shipping_amount,
+        discount_amount=discount_amount,
         total_amount=kwargs.get("total_amount", total_amount),
     )
 

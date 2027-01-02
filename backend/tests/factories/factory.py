@@ -5,6 +5,7 @@ from tests.factories.deliveries import (
     InvoiceFactory,
     SupplierReferenceFactory,
 )
+from tests.factories.orders import OnlineOrderFactory, WebhookFactory
 from tests.factories.products import PosProductFactory, ProductFactory
 
 
@@ -16,3 +17,5 @@ class Factory(BaseModel):
     deliveries: DeliveryFactory
     supplier_references: SupplierReferenceFactory
     invoices: InvoiceFactory
+    online_orders: OnlineOrderFactory
+    webhooks: WebhookFactory

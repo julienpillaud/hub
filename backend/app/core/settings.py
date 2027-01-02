@@ -1,7 +1,7 @@
 from enum import StrEnum
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import BaseModel, computed_field
+from pydantic import BaseModel, Field, computed_field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -46,6 +46,9 @@ class Settings(BaseSettings):
 
     pos_mode: PosMode = PosMode.LIVE
     online_shop_mode: OnlineShopMode = OnlineShopMode.LIVE
+
+    # Empty: a message without secret would be accepted
+    wizishop_webhook_secret: Annotated[str, Field(min_length=1)]
 
     @computed_field
     @property

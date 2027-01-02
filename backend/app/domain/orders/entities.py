@@ -61,6 +61,7 @@ class Order(BaseEntity):
     online_order: OnlineOrder | None  # None: not read from the online shop yet
     failure: OrderFailure | None  # Why the order is still to sell
     unknown_products: list[str]  # Online ids of the products missing in the hub
+    handled_at: DateTime | None  # Marked as handled by a person, outside the hub
 
     @classmethod
     def create(cls, external_id: int, order_number: str) -> Order:
@@ -73,6 +74,7 @@ class Order(BaseEntity):
             online_order=None,
             failure=None,
             unknown_products=[],
+            handled_at=None,
         )
 
     def attach_online_order(self, online_order: OnlineOrder) -> None:
@@ -90,3 +92,16 @@ class Order(BaseEntity):
         self.sold = True
         self.failure = None
         self.unknown_products = []
+
+    def set_handled(self, handled: bool) -> None:
+        if not handled:
+            self.handled_at = None
+            return
+
+        # Keep the first date
+        if not self.handled_at:
+            self.handled_at = datetime.datetime.now(datetime.UTC)
+
+
+class OrderUpdate(BaseModel):
+    handled: bool

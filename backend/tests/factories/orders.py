@@ -81,6 +81,7 @@ def generate_order(**kwargs: Any) -> Order:  # noqa: ANN401
         online_order=online_order,
         failure=kwargs.get("failure"),
         unknown_products=kwargs.get("unknown_products", []),
+        handled_at=kwargs.get("handled_at"),
     )
 
 

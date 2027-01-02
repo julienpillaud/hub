@@ -3,12 +3,16 @@ from cleanstack import EntityId
 from app.domain.context import ContextProtocol
 from app.domain.exceptions import NotFoundError
 from app.domain.logger import logger
-from app.domain.orders.entities import Order, OrderFailure, OrderUpdate
+from app.domain.orders.entities import Order, OrderFailure, OrderStatus, OrderUpdate
 from app.domain.orders.pos import save_failure, send_to_pos
 
 
-async def get_orders(context: ContextProtocol, /, sold: bool | None) -> list[Order]:
-    return await context.order_repository.get_all(sold=sold)
+async def get_orders(
+    context: ContextProtocol,
+    /,
+    status: OrderStatus | None,
+) -> list[Order]:
+    return await context.order_repository.get_all(status=status)
 
 
 async def create_order(
@@ -60,7 +64,7 @@ async def update_order(
         raise NotFoundError(f"Order '{order_id}' not found")
 
     # Ignore an order already sold: there is nothing to handle
-    if order.sold:
+    if order.status == OrderStatus.SOLD:
         return
 
     order.set_handled(data.handled)

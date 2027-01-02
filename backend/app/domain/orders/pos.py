@@ -2,14 +2,14 @@ from collections.abc import Sequence
 
 from app.domain.context import ContextProtocol
 from app.domain.logger import logger
-from app.domain.orders.entities import Order, OrderFailure
+from app.domain.orders.entities import Order, OrderFailure, OrderStatus
 from app.domain.protocols import OnlineShopError, POSError
 from app.domain.sales.entities import Sale, SaleLine
 
 
 async def send_to_pos(context: ContextProtocol, /, order: Order) -> None:
-    # Ignore an order already sold: its sale would be created twice
-    if order.sold:
+    # Ignore an order already sold or handled: its sale would be created twice
+    if order.status != OrderStatus.TO_SEND:
         return
 
     # Read the online order: the message does not contain its products

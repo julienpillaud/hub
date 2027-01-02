@@ -44,6 +44,12 @@ class OnlineOrder(BaseModel):
         return amount == self.total_amount
 
 
+class OrderStatus(StrEnum):
+    TO_SEND = "to_send"  # To the POS
+    SOLD = "sold"
+    HANDLED = "handled"  # By a person, outside the hub
+
+
 class OrderFailure(StrEnum):
     ONLINE_SHOP_UNAVAILABLE = "online_shop_unavailable"
     ORDER_NOT_FOUND = "order_not_found"
@@ -56,12 +62,12 @@ class OrderFailure(StrEnum):
 class Order(BaseEntity):
     external_id: int
     order_number: str
-    sold: bool  # False: still to sell in the POS
+    status: OrderStatus
     received_at: DateTime
     online_order: OnlineOrder | None  # None: not read from the online shop yet
     failure: OrderFailure | None  # Why the order is still to sell
     unknown_products: list[str]  # Online ids of the products missing in the hub
-    handled_at: DateTime | None  # Marked as handled by a person, outside the hub
+    handled_at: DateTime | None
 
     @classmethod
     def create(cls, external_id: int, order_number: str) -> Order:
@@ -69,7 +75,7 @@ class Order(BaseEntity):
             id=uuid.uuid7(),
             external_id=external_id,
             order_number=order_number,
-            sold=False,
+            status=OrderStatus.TO_SEND,
             received_at=datetime.datetime.now(datetime.UTC),
             online_order=None,
             failure=None,
@@ -89,15 +95,17 @@ class Order(BaseEntity):
         self.unknown_products = list(unknown_products)
 
     def mark_as_sold(self) -> None:
-        self.sold = True
+        self.status = OrderStatus.SOLD
         self.failure = None
         self.unknown_products = []
 
     def set_handled(self, handled: bool) -> None:
         if not handled:
+            self.status = OrderStatus.TO_SEND
             self.handled_at = None
             return
 
+        self.status = OrderStatus.HANDLED
         # Keep the first date
         if not self.handled_at:
             self.handled_at = datetime.datetime.now(datetime.UTC)

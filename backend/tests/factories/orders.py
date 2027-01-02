@@ -8,7 +8,7 @@ from cleanstack.mongo import MongoDocument, SyncMongoRepository
 from pymongo.synchronous.client_session import ClientSession
 from pymongo.synchronous.database import Database
 
-from app.domain.orders.entities import OnlineOrder, OnlineOrderLine, Order
+from app.domain.orders.entities import OnlineOrder, OnlineOrderLine, Order, OrderStatus
 from tests.factories.fake import faker
 
 
@@ -76,7 +76,7 @@ def generate_order(**kwargs: Any) -> Order:  # noqa: ANN401
         id=uuid.uuid7(),
         external_id=online_order.external_id,
         order_number=online_order.order_number,
-        sold=kwargs.get("sold", False),
+        status=kwargs.get("status", OrderStatus.TO_SEND),
         received_at=datetime.datetime.now(datetime.UTC),
         online_order=online_order,
         failure=kwargs.get("failure"),

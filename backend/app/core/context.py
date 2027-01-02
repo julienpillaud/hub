@@ -1,5 +1,9 @@
 from functools import cached_property
 
+import httpx2
+from wizishop import AsyncWiziShopClient
+from wizishop.exceptions import WiziShopError
+
 from app.core.protocols import UnitOfWorkProtocol
 from app.core.settings import OnlineShopMode, PosMode, Settings
 from app.domain.context import ContextProtocol
@@ -11,6 +15,7 @@ from app.domain.orders.repository import OrderRepositoryProtocol
 from app.domain.products.repository import ProductRepositoryProtocol
 from app.domain.protocols import (
     InvoiceReaderProtocol,
+    OnlineShopError,
     OnlineShopManagerProtocol,
     POSManagerProtocol,
 )
@@ -24,11 +29,18 @@ from app.infrastructure.mongo.repositories.deliveries import (
 from app.infrastructure.mongo.repositories.orders import OrderRepository
 from app.infrastructure.mongo.repositories.products import ProductRepository
 from app.infrastructure.mongo.uow import MongoUnitOfWork
+from app.infrastructure.wizishop.manager import WizishopManager
 
 
 class Context(ContextProtocol):
-    def __init__(self, uow: MongoUnitOfWork, settings: Settings) -> None:
+    def __init__(
+        self,
+        uow: MongoUnitOfWork,
+        settings: Settings,
+        http_client: httpx2.AsyncClient,
+    ) -> None:
         self.settings = settings
+        self.http_client = http_client
         self.resource = uow.resource
         self.database = uow.resource.database
         self.session = uow.session
@@ -64,15 +76,30 @@ class Context(ContextProtocol):
         if self.settings.online_shop_mode == OnlineShopMode.FAKE:
             return FakeOnlineShopManager(database=self.database)
 
-        raise RuntimeError("No real online shop yet: use ONLINE_SHOP_MODE=fake")
+        try:
+            # A new login each time: the package never renews its token
+            client = await AsyncWiziShopClient.create(
+                username=self.settings.wizishop_username,
+                password=self.settings.wizishop_password,
+                http_client=self.http_client,
+            )
+        except WiziShopError as error:
+            raise OnlineShopError(str(error)) from error
+
+        return WizishopManager(client=client)
 
 
 class ContextProvider:
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, http_client: httpx2.AsyncClient) -> None:
         self.settings = settings
+        self.http_client = http_client
 
     def __call__(self, uow: UnitOfWorkProtocol) -> Context:
         if not isinstance(uow, MongoUnitOfWork):
             raise RuntimeError()
 
-        return Context(uow=uow, settings=self.settings)
+        return Context(
+            uow=uow,
+            settings=self.settings,
+            http_client=self.http_client,
+        )

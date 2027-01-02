@@ -23,9 +23,13 @@ def get_uow(request: Request) -> MongoUnitOfWork:
 
 
 def get_context_provider(
+    request: Request,
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ContextProviderProtocol:
-    return ContextProvider(settings=settings)
+    return ContextProvider(
+        settings=settings,
+        http_client=request.app.state.http_client,
+    )
 
 
 class DomainProvider:

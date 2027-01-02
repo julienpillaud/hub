@@ -22,5 +22,7 @@ def settings() -> Settings:
         mongo_local=True,
         pos_mode=PosMode.FAKE,
         online_shop_mode=OnlineShopMode.FAKE,
+        wizishop_username="username",
+        wizishop_password="password",
         wizishop_webhook_secret="webhook-secret",
     )

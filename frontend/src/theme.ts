@@ -42,11 +42,6 @@ export default definePreset(Aura, {
     drawer: {
       root: { background: 'var(--color-surface)' },
     },
-    tag: {
-      colorScheme: {
-        light: { warn: { background: 'var(--color-tag)', color: 'var(--color-tag-text)' } },
-      },
-    },
     toast: {
       // Larger to fill the height of the toast (Aura default: 1.125rem)
       icon: { size: '1.75rem' },

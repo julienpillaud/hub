@@ -18,7 +18,7 @@ export function useOrders() {
   // False when the list could not be loaded
   async function fetchOrders() {
     try {
-      const response = await api.get('/orders', { params: { sold: false } })
+      const response = await api.get('/orders', { params: { order_status: 'to_send' } })
       orders.value = response.data
       loaded.value = true
       return true

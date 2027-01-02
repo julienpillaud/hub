@@ -43,7 +43,7 @@ const { selling, sellOrder } = useOrders()
             <Tag
               v-if="order.unknown_products.includes(line.online_product_id)"
               value="Inconnu"
-              severity="warn"
+              severity="danger"
               class="ml-2"
             />
             <p class="text-muted">{{ line.quantity }} × {{ formatCurrency(line.price) }}</p>

@@ -72,7 +72,7 @@ it('shows a card for each order to sell', async () => {
 
   const wrapper = await mountApp()
 
-  expect(api.get).toHaveBeenCalledWith('/orders', { params: { sold: false } })
+  expect(api.get).toHaveBeenCalledWith('/orders', { params: { order_status: 'to_send' } })
   expect(wrapper.get('main').text()).toContain('Pas encore envoyées en caisse')
   const cards = wrapper.findAll('main li')
   expect(cards).toHaveLength(2)
@@ -84,11 +84,12 @@ it('shows a card for each order to sell', async () => {
 })
 
 const failures: [OrderFailure, string, string][] = [
-  ['unknown_products', 'Produits inconnus', 'bg-warning'],
-  ['wrong_total', 'Total incorrect', 'bg-warning'],
-  ['order_not_found', 'Commande introuvable', 'bg-warning'],
-  ['pos_unavailable', 'Caisse injoignable', 'bg-error'],
-  ['online_shop_unavailable', 'Boutique injoignable', 'bg-error'],
+  ['unknown_products', 'Produits inconnus', 'bg-error'],
+  ['wrong_total', 'Total incorrect', 'bg-error'],
+  ['order_not_found', 'Commande introuvable', 'bg-error'],
+  ['unexpected_error', 'Erreur imprévue', 'bg-error'],
+  ['pos_unavailable', 'Caisse injoignable', 'bg-warning'],
+  ['online_shop_unavailable', 'Boutique injoignable', 'bg-warning'],
 ]
 
 it.each(failures)('shows the problem %s', async (failure, label, color) => {
@@ -99,6 +100,14 @@ it.each(failures)('shows the problem %s', async (failure, label, color) => {
   const card = wrapper.get('main li')
   expect(getText(card)).toContain(label)
   expect(card.find(`.${color}`).exists()).toBe(true)
+})
+
+it('asks to report an unexpected error', async () => {
+  api.get.mockResolvedValue({ data: [{ ...ORDER, failure: 'unexpected_error' }] })
+
+  const wrapper = await mountApp()
+
+  expect(getText(wrapper.get('main li'))).toContain('Erreur imprévue : à signaler')
 })
 
 it('shows the gap of a wrong total', async () => {

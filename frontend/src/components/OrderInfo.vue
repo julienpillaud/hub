@@ -24,6 +24,9 @@ defineProps<{ order: Order }>()
       >
         : écart de {{ formatCurrency(getTotalGap(order.online_order)) }}
       </span>
+      <span v-if="order.failure === 'unexpected_error'" class="font-normal text-muted">
+        : à signaler
+      </span>
     </span>
   </div>
 </template>

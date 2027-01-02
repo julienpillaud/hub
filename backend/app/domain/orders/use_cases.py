@@ -14,7 +14,12 @@ async def create_order(
     /,
     external_id: int,
     order_number: str,
+    paid: bool,
 ) -> None:
+    # Ignore an order not paid yet: another message comes with the payment
+    if not paid:
+        return
+
     order = await context.order_repository.get_by_external_id(external_id)
 
     # Ignore an order already sold: its sale would be created twice

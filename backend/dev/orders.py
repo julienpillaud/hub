@@ -1,4 +1,5 @@
 import asyncio
+import datetime
 import logging
 import uuid
 from decimal import Decimal
@@ -10,14 +11,19 @@ from app.domain.orders.entities import (
     Order,
     OrderFailure,
 )
+from app.domain.products.entities import Product
 from app.infrastructure.mongo.repositories.orders import OrderRepository
+from app.infrastructure.mongo.repositories.products import ProductRepository
 from app.infrastructure.mongo.resource import MongoResource
 
 logger = logging.getLogger("dev.orders")
 
 # Far from the ids of the real orders
 FIRST_EXTERNAL_ID = 900_000_001
+POS_ID_PREFIX = "dev-"
 SHIPPING_AMOUNT = Decimal("5.00")
+# The only product missing in the hub
+UNKNOWN_PRODUCT = "La Trappe Oak Aged 37.5cL"
 
 
 def create_line(name: str, quantity: int, price: str) -> OnlineOrderLine:
@@ -29,60 +35,91 @@ def create_line(name: str, quantity: int, price: str) -> OnlineOrderLine:
     )
 
 
-def create_order(
+# What the online shop contains, and what "Envoyer en caisse" does with the fake POS and shop
+CASES: dict[OrderFailure, list[OnlineOrderLine]] = {
+    # Same problem
+    OrderFailure.UNKNOWN_PRODUCTS: [
+        create_line(name=UNKNOWN_PRODUCT, quantity=2, price="12.45"),
+        create_line(name="Orval 33cL", quantity=6, price="3.24"),
+    ],
+    # Sold
+    OrderFailure.POS_UNAVAILABLE: [
+        create_line(name="Chimay Bleue 33cL", quantity=12, price="2.35"),
+        create_line(name="Cantillon Gueuze 37.5cL", quantity=1, price="9.05"),
+    ],
+    # Same problem
+    OrderFailure.WRONG_TOTAL: [
+        create_line(name="Westmalle Triple 33cL", quantity=12, price="3.40"),
+        create_line(name="Rochefort 8 33cL", quantity=6, price="3.50"),
+    ],
+    # New problem: unknown products
+    OrderFailure.ONLINE_SHOP_UNAVAILABLE: [
+        create_line(name=UNKNOWN_PRODUCT, quantity=3, price="12.45"),
+    ],
+    # Same problem
+    OrderFailure.ORDER_NOT_FOUND: [],
+}
+
+
+def create_online_order(
     external_id: int,
     failure: OrderFailure,
     lines: list[OnlineOrderLine],
-) -> Order:
-    order = Order.create(external_id=external_id, order_number=str(external_id))
-
+) -> OnlineOrder:
     total_amount = SHIPPING_AMOUNT
     for line in lines:
         total_amount += line.quantity * line.price
     if failure == OrderFailure.WRONG_TOTAL:
         total_amount -= Decimal("5.00")
 
-    # Without lines: the online shop could not give the order
-    if lines:
-        online_order = OnlineOrder(
-            external_id=external_id,
-            order_number=order.order_number,
-            lines=lines,
-            shipping_amount=SHIPPING_AMOUNT,
-            total_amount=total_amount,
-        )
-        order.attach_online_order(online_order)
+    return OnlineOrder(
+        external_id=external_id,
+        order_number=str(external_id),
+        lines=lines,
+        shipping_amount=SHIPPING_AMOUNT,
+        total_amount=total_amount,
+    )
 
+
+def create_order(online_order: OnlineOrder, failure: OrderFailure) -> Order:
+    order = Order.create(
+        external_id=online_order.external_id,
+        order_number=online_order.order_number,
+    )
+
+    # The online shop could not give the order
+    if failure in {OrderFailure.ONLINE_SHOP_UNAVAILABLE, OrderFailure.ORDER_NOT_FOUND}:
+        order.mark_as_failed(failure=failure)
+        return order
+
+    order.attach_online_order(online_order)
     unknown_products = []
-    if failure == OrderFailure.UNKNOWN_PRODUCTS:
-        unknown_products.append(lines[0].online_product_id)
+    for line in online_order.lines:
+        if line.name == UNKNOWN_PRODUCT:
+            unknown_products.append(line.online_product_id)
     order.mark_as_failed(failure=failure, unknown_products=unknown_products)
-
     return order
 
 
-CASES: dict[OrderFailure, list[OnlineOrderLine]] = {
-    OrderFailure.UNKNOWN_PRODUCTS: [
-        create_line(name="La Trappe Oak Aged 37.5cL", quantity=2, price="12.45"),
-        create_line(name="Orval 33cL", quantity=6, price="3.24"),
-    ],
-    OrderFailure.POS_UNAVAILABLE: [
-        create_line(name="Chimay Bleue 33cL", quantity=12, price="2.35"),
-        create_line(name="Cantillon Gueuze 37.5cL", quantity=1, price="9.05"),
-    ],
-    OrderFailure.WRONG_TOTAL: [
-        create_line(name="Westmalle Triple 33cL", quantity=12, price="3.40"),
-        create_line(name="Rochefort 8 33cL", quantity=6, price="3.50"),
-    ],
-    OrderFailure.ONLINE_SHOP_UNAVAILABLE: [],
-    OrderFailure.ORDER_NOT_FOUND: [],
-}
+def create_product(line: OnlineOrderLine) -> Product:
+    now = datetime.datetime.now(datetime.UTC)
+    return Product(
+        id=uuid.uuid7(),
+        pos_id=f"{POS_ID_PREFIX}{line.online_product_id}",
+        online_id=line.online_product_id,
+        purchase_price=Decimal("1.00"),
+        created_at=now,
+        updated_at=now,
+    )
 
 
 async def main() -> None:
     """Create one order to sell for each failure, in the local database.
 
-    Run it again to start over: only the orders it created are replaced.
+    The orders are also in the fake online shop, and their products in the hub: with
+    POS_MODE=fake and ONLINE_SHOP_MODE=fake, "Envoyer en caisse" gives a different
+    result for each one (see CASES).
+    Run it again to start over: only what it created is replaced.
     Usage: just orders
     """
     logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -90,17 +127,35 @@ async def main() -> None:
     # Always the local MongoDB, whatever the value of MONGO_LOCAL
     settings = Settings(mongo_local=True)
     resource = await MongoResource.from_settings(settings)
-    repository = OrderRepository(database=resource.database)
+    database = resource.database
+    order_repository = OrderRepository(database=database)
+    product_repository = ProductRepository(database=database)
+
+    # Remove what was created the last time
+    created_orders = {"external_id": {"$gte": FIRST_EXTERNAL_ID}}
+    await database["orders"].delete_many(created_orders)
+    await database["online_orders"].delete_many(created_orders)
+    created_products = {"pos_id": {"$regex": f"^{POS_ID_PREFIX}"}}
+    await database["products"].delete_many(created_products)
 
     for external_id, (failure, lines) in enumerate(
         CASES.items(), start=FIRST_EXTERNAL_ID
     ):
-        existing_order = await repository.get_by_external_id(external_id)
-        if existing_order:
-            await repository.remove(existing_order)
+        online_order = create_online_order(
+            external_id=external_id,
+            failure=failure,
+            lines=lines,
+        )
+        if failure != OrderFailure.ORDER_NOT_FOUND:
+            await database["online_orders"].insert_one(online_order.model_dump())
 
-        order = create_order(external_id=external_id, failure=failure, lines=lines)
-        await repository.save(order)
+        for line in lines:
+            if line.name != UNKNOWN_PRODUCT:
+                product = create_product(line)
+                await product_repository.repository.save(product)
+
+        order = create_order(online_order=online_order, failure=failure)
+        await order_repository.save(order)
         logger.info(f"Order {order.order_number}: {failure}")
 
     await resource.release()

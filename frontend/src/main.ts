@@ -1,4 +1,5 @@
 import './assets/main.css'
+import '@openvue/openicons/openicons.css'
 import OpenVue from 'openvue/config'
 import ToastService from 'openvue/toastservice'
 import { createApp } from 'vue'

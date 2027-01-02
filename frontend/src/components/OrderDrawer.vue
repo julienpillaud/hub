@@ -1,22 +1,27 @@
 <script setup lang="ts">
+import Button from 'openvue/button'
 import Drawer from 'openvue/drawer'
 import Tag from 'openvue/tag'
 
 import OrderInfo from '@/components/OrderInfo.vue'
+import { useOrders } from '@/composables/useOrders'
 import type { Order } from '@/types/orders'
 import { formatCurrency } from '@/utils/format'
 
 defineProps<{ order: Order | null }>()
 
 const visible = defineModel<boolean>('visible', { required: true })
+
+const { selling, sellOrder } = useOrders()
 </script>
 
 <template>
+  <!-- Laptop: the content does not fill the height, so the button comes right after it -->
   <Drawer
     v-model:visible="visible"
     position="right"
     class="w-full! md:w-155!"
-    :pt="{ header: 'items-start!' }"
+    :pt="{ header: 'items-start!', content: 'md:h-auto! md:grow-0!' }"
   >
     <template #header>
       <div v-if="order">
@@ -62,6 +67,16 @@ const visible = defineModel<boolean>('visible', { required: true })
           {{ formatCurrency(order.online_order.total_amount) }}
         </span>
       </div>
+    </template>
+
+    <template #footer>
+      <Button
+        v-if="order"
+        label="Envoyer en caisse"
+        class="w-full"
+        :disabled="selling"
+        @click="sellOrder(order)"
+      />
     </template>
   </Drawer>
 </template>

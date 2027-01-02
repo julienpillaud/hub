@@ -8,7 +8,7 @@ import type { Order, OrderFailure } from '@/types/orders'
 
 // Shared by every fresh copy of the modules (see mountApp)
 const { api, toast } = vi.hoisted(() => ({
-  api: { get: vi.fn() },
+  api: { get: vi.fn(), post: vi.fn() },
   toast: { add: vi.fn() },
 }))
 
@@ -50,6 +50,12 @@ const body = new DOMWrapper(document.body)
 function findDrawer() {
   return body.find('[role="dialog"]')
 }
+
+function findSellButton() {
+  return findDrawer()
+    .findAll('button')
+    .find((button) => button.text() === 'Envoyer en caisse')!
+}
 // =============================================================================
 // Tests
 beforeEach(() => {
@@ -67,6 +73,7 @@ it('shows a card for each order to sell', async () => {
   const wrapper = await mountApp()
 
   expect(api.get).toHaveBeenCalledWith('/orders', { params: { sold: false } })
+  expect(wrapper.get('main').text()).toContain('Pas encore envoyées en caisse')
   const cards = wrapper.findAll('main li')
   expect(cards).toHaveLength(2)
   expect(getText(cards[0]!)).toContain('Commande 007200')
@@ -118,7 +125,8 @@ it('says when there is no order to sell', async () => {
 
   const wrapper = await mountApp()
 
-  expect(wrapper.get('main').text()).toContain('Aucune commande à vendre')
+  expect(wrapper.get('main').text()).toContain('Aucune commande à envoyer en caisse')
+  expect(wrapper.get('main').text()).not.toContain('Pas encore envoyées en caisse')
   expect(getText(wrapper.get('aside a'))).toBe('Commandes')
 })
 
@@ -134,7 +142,7 @@ it('tells the user when the orders cannot be loaded', async () => {
       detail: 'Le chargement des commandes a échoué',
     }),
   )
-  expect(wrapper.get('main').text()).not.toContain('Aucune commande à vendre')
+  expect(wrapper.get('main').text()).not.toContain('Aucune commande à envoyer en caisse')
 })
 
 it('opens the details of an order', async () => {
@@ -215,4 +223,89 @@ it.each(closings)('closes the drawer with %s', async (_, close) => {
   await close()
 
   await vi.waitFor(() => expect(findDrawer().exists()).toBe(false))
+})
+
+it('sells an order', async () => {
+  api.get.mockResolvedValueOnce({ data: [ORDER] }).mockResolvedValueOnce({ data: [] })
+  const wrapper = await mountApp()
+  await wrapper.get('main li').trigger('click')
+
+  await findSellButton().trigger('click')
+  await flushPromises()
+
+  expect(api.post).toHaveBeenCalledExactlyOnceWith(`/orders/${ORDER.id}/sales`)
+  expect(wrapper.findAll('main li')).toHaveLength(0)
+  await vi.waitFor(() => expect(findDrawer().exists()).toBe(false))
+  expect(toast.add).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ severity: 'success', summary: 'Commande envoyée en caisse' }),
+  )
+})
+
+it('shows the new problem of an order still to sell', async () => {
+  const order: Order = { ...ORDER, failure: 'pos_unavailable' }
+  api.get.mockResolvedValueOnce({ data: [ORDER] }).mockResolvedValueOnce({ data: [order] })
+  const wrapper = await mountApp()
+  await wrapper.get('main li').trigger('click')
+
+  await findSellButton().trigger('click')
+  await flushPromises()
+
+  expect(getText(wrapper.get('main li'))).toContain('Caisse injoignable')
+  expect(getText(findDrawer())).toContain('Caisse injoignable')
+  expect(toast.add).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      severity: 'warn',
+      summary: 'Caisse injoignable',
+    }),
+  )
+})
+
+it('disables the button during a sale', async () => {
+  api.get.mockResolvedValue({ data: [ORDER] })
+  let endSale = () => {}
+  api.post.mockReturnValue(new Promise<void>((resolve) => (endSale = resolve)))
+  const wrapper = await mountApp()
+  await wrapper.get('main li').trigger('click')
+  const button = findSellButton()
+
+  await button.trigger('click')
+  expect(button.attributes('disabled')).toBeDefined()
+
+  endSale()
+  await flushPromises()
+  expect(button.attributes('disabled')).toBeUndefined()
+})
+
+it('tells the user when a sale fails', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  api.get.mockResolvedValue({ data: [ORDER] })
+  api.post.mockRejectedValue(new Error('Network Error'))
+  const wrapper = await mountApp()
+  await wrapper.get('main li').trigger('click')
+  const button = findSellButton()
+
+  await button.trigger('click')
+  await flushPromises()
+
+  expect(toast.add).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ severity: 'error', detail: "L'envoi en caisse a échoué" }),
+  )
+  expect(button.attributes('disabled')).toBeUndefined()
+})
+
+it('does not say that an order is sold when the list cannot be loaded', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  api.get.mockResolvedValueOnce({ data: [ORDER] }).mockRejectedValueOnce(new Error('Network Error'))
+  const wrapper = await mountApp()
+  await wrapper.get('main li').trigger('click')
+
+  await findSellButton().trigger('click')
+  await flushPromises()
+
+  expect(toast.add).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      severity: 'error',
+      detail: 'Le chargement des commandes a échoué',
+    }),
+  )
 })

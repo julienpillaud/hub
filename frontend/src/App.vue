@@ -13,5 +13,11 @@ import AppNav from '@/components/AppNav.vue'
     </div>
   </main>
   <!-- 25rem wide by default: never wider than the screen minus its 20px offset on each side -->
-  <Toast class="max-w-[calc(100vw-2.5rem)]" />
+  <Toast
+    class="max-w-[calc(100vw-2.5rem)]"
+    successIcon="oi oi-check-circle"
+    warnIcon="oi oi-exclamation-circle"
+    errorIcon="oi oi-times-circle"
+    :pt="{ messageContent: 'items-center!' }"
+  />
 </template>
